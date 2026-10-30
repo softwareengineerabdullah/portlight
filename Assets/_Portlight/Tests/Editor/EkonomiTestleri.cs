@@ -50,4 +50,32 @@ public class EkonomiTestleri
         Assert.Greater(gelen, 0); Assert.AreEqual(Birim.Vinc, Ekonomi.Darbogaz(v), "yavaş vinçte gemiler beklemeli, darboğaz vinç olmalı");
     }
     [Test] public void SayiBicimi() { Assert.AreEqual("1.50K", Ekonomi.Sayi(1500)); Assert.AreEqual("12.0M", Ekonomi.Sayi(12_000_000)); Assert.AreEqual("7", Ekonomi.Sayi(7)); }
+
+    [Test] public void VipBonusKasayaGelir()
+    {
+        var v = new LimanVerisi { vinc = 20, tasima = 20, saha = 10 }; var s = new LimanSim(v); var o = new OlayYoneticisi(s, 7);
+        o.TeklifEt(OlayYoneticisi.Tur.Vip); o.Sec(true); Assert.IsTrue(s.siradakiVip);
+        LimanSim.GemiOzet? oz = null; s.GemiBosaldi += x => oz = x;
+        for (int i = 0; i < 20 * 120 && oz == null; i++) s.Adim(0.05);
+        Assert.IsTrue(oz.HasValue && oz.Value.vip); Assert.Greater(oz.Value.bonus, 0);
+    }
+    [Test] public void SogutmaliGecikirseBonusYok()
+    {
+        var v = new LimanVerisi { vinc = 1, saha = 1, tasima = 1 }; var s = new LimanSim(v); s.siradakiSogutmali = true; s.kuyruk = 1;
+        LimanSim.GemiOzet? oz = null; s.GemiBosaldi += x => oz = x;
+        for (int i = 0; i < 20 * 400 && oz == null; i++) s.Adim(0.05);
+        Assert.IsTrue(oz.HasValue); if (!oz.Value.zamaninda) Assert.AreEqual(0, oz.Value.bonus, 1e-9);
+    }
+    [Test] public void FirtinaSabitlenirseVincYavaslar()
+    {
+        var v = new LimanVerisi(); var s = new LimanSim(v); var o = new OlayYoneticisi(s, 3);
+        o.TeklifEt(OlayYoneticisi.Tur.Firtina); o.Sec(true); o.Adim(0.1); Assert.AreEqual(0.5, s.vincCarpan, 1e-9);
+        for (int i = 0; i < 1000; i++) o.Adim(0.1); Assert.AreEqual(1, s.vincCarpan, 1e-9);
+    }
+    [Test] public void TeklifSuresiDolunca()
+    {
+        var s = new LimanSim(new LimanVerisi()); var o = new OlayYoneticisi(s, 1); o.TeklifEt(OlayYoneticisi.Tur.Vip);
+        for (int i = 0; i < 400; i++) o.Adim(0.1); Assert.AreEqual(OlayYoneticisi.Tur.Yok, o.Teklif); Assert.IsFalse(s.siradakiVip);
+    }
+    [Test] public void DilAnahtarlari() { Dil.Turkce = true; Assert.AreEqual("Rıhtım", Dil.T("birim.0")); Dil.Turkce = false; Assert.AreEqual("Berth", Dil.T("birim.0")); Assert.AreEqual("Lv 3", Dil.T("sv", 3)); Dil.Turkce = true; }
 }

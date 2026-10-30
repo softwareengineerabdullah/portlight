@@ -19,6 +19,7 @@ namespace Portlight
 
         public LimanVerisi Veri { get; private set; }
         public LimanSim Sim { get; private set; }
+        public OlayYoneticisi Olay { get; private set; }
         const string KAYIT = "portlight.v1";
         float kayitT, sahaGorselT;
         readonly System.Random r = new();
@@ -40,6 +41,7 @@ namespace Portlight
             Sim = new LimanSim(Veri);
             Sim.GemiGeldi += GemiGeldi;
             Sim.GemiAyrildi += () => aktifGemi?.Ayril();
+            Olay = new OlayYoneticisi(Sim);
             Application.targetFrameRate = 60;
         }
 
@@ -56,7 +58,7 @@ namespace Portlight
         void Update()
         {
             float dt = Time.deltaTime;
-            Sim.Adim(dt);
+            Sim.Adim(dt); Olay.aktif = Veri.ftue >= 5; Olay.Adim(dt);
             GemiGuncelle(dt); VincGuncelle(dt); TasimaGuncelle(dt); SehirGuncelle(dt); IsciGuncelle(dt); TekneGuncelle(dt);
             sahaGorselT -= dt; if (sahaGorselT <= 0) { sahaGorselT = 0.2f; SahaGorsel(); }
             kayitT += dt; if (kayitT > 5) { kayitT = 0; Kaydet(); }
@@ -65,8 +67,15 @@ namespace Portlight
         void OnApplicationQuit() => Kaydet();
 
         // ------------------------------------------------------------ oyuncu eylemleri (arayüz çağırır)
-        public double KasaTopla() { var k = Sim.KasaTopla(); if (k > 0) arayuz?.Yazi($"+${Ekonomi.Sayi(k)}", new Color(0.25f, 0.55f, 0.4f)); return k; }
-        public bool Yukselt(Birim b) { var ok = Sim.Yukselt(b); if (ok) { VincleriGuncelle(); Kaydet(); } return ok; }
+        public double KasaTopla() { var k = Sim.KasaTopla(); if (k > 0) { arayuz?.Yazi($"+${Ekonomi.Sayi(k)}", new Color(0.25f, 0.55f, 0.4f)); FtueIlerle(1); } return k; }
+        public bool kaldirmaDenendi;
+        /// Mükemmel kaldırma: oyuncu doğru anda dokunursa bu gemi %20 hızlı boşalır.
+        public void KaldirmaSonuc(bool basarili) { kaldirmaDenendi = true; if (basarili) Sim.kaldirmaBonus = 1.2; arayuz?.Yazi(Dil.T(basarili ? "kaldir.mukemmel" : "kaldir.kacti"), basarili ? new Color(0.25f, 0.55f, 0.4f) : new Color(0.45f, 0.45f, 0.5f)); if (FtueIlerle(3)) Olay.TeklifEt(OlayYoneticisi.Tur.Vip); }
+        public void OlaySec(bool evet) { Olay.Sec(evet); FtueIlerle(4); }
+        /// İlk 10 dakika: beklenen adım tamamlandıysa bir sonrakine geçer.
+        public bool FtueIlerle(int adim) { if (Veri.ftue != adim) return false; Veri.ftue++; Kaydet(); return true; }
+        public Vector3 GemiDunyaKonum => aktifGemi != null && aktifGemi.go ? aktifGemi.go.transform.position + Vector3.up * 3f : Vector3.zero;
+        public bool Yukselt(Birim b) { var ok = Sim.Yukselt(b); if (ok) { VincleriGuncelle(); FtueIlerle(2); Kaydet(); } return ok; }
         public Birim Darbogaz => Ekonomi.Darbogaz(Veri, Sim.SahaDoluluk);
 
         // ------------------------------------------------------------ kayıt + çevrimdışı
@@ -83,7 +92,7 @@ namespace Portlight
             var k = Ekonomi.CevrimdisiKazanc(Veri, sn); if (k < 1) return;
             Veri.kasa += k; Veri.toplam += k; arayuz?.CevrimdisiGoster(k, sn);
         }
-        public void Sifirla() { PlayerPrefs.DeleteKey(KAYIT); Veri.para = Veri.kasa = Veri.toplam = 0; Veri.rihtim = Veri.vinc = Veri.saha = Veri.tasima = 1; VincleriGuncelle(); }
+        public void Sifirla() { PlayerPrefs.DeleteKey(KAYIT); Veri.para = Veri.kasa = Veri.toplam = 0; Veri.ftue = 0; Veri.rihtim = Veri.vinc = Veri.saha = Veri.tasima = 1; VincleriGuncelle(); }
 
         // ------------------------------------------------------------ GEMİLER
         class Gemi
@@ -122,7 +131,7 @@ namespace Portlight
                 }
             }
             g.yuk.Sort((a, b) => b.transform.localPosition.y.CompareTo(a.transform.localPosition.y)); // üstten boşalt
-            aktifGemi = g;
+            aktifGemi = g; kaldirmaDenendi = false;
         }
         string KonteynerTipi() { var x = r.NextDouble(); return x < 0.12 ? "KonteynerSogutmali" : x < 0.18 ? "KonteynerTank" : "Konteyner"; }
 
@@ -135,7 +144,7 @@ namespace Portlight
                 {
                     // açıktan (z=12) rıhtıma: x hızlı yaklaşır, z son kısımda iner (yanaşma)
                     g.t += dt / (float)Ekonomi.GelisSure; float t = Mathf.Clamp01(g.t), ex = 1 - Mathf.Pow(1 - t, 3), ez = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.45f, 1f, t));
-                    g.go.transform.localPosition = new Vector3(Mathf.Lerp(g.x0, g.xHedef, ex), g.y, Mathf.Lerp(12, g.z, ez)); if (g.t >= 1) g.durum = 1;
+                    g.go.transform.localPosition = new Vector3(Mathf.Lerp(g.x0, g.xHedef, ex), g.y, Mathf.Lerp(12, g.z, ez)); if (g.t >= 1) { g.durum = 1; FtueIlerle(0); }
                 }
                 if (g.durum == 1)
                 {

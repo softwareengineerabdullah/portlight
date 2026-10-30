@@ -69,6 +69,7 @@ namespace Portlight
     {
         public double para, kasa, toplam;
         public int rihtim = 1, vinc = 1, saha = 1, tasima = 1;
+        public int ftue;   // ilk 10 dakika adımı (5 = bitti)
         public long sonKayitUnix;
         public int Seviye(Birim b) => b switch { Birim.Rihtim => rihtim, Birim.Vinc => vinc, Birim.Saha => saha, _ => tasima };
         public void Arttir(Birim b) { switch (b) { case Birim.Rihtim: rihtim++; break; case Birim.Vinc: vinc++; break; case Birim.Saha: saha++; break; default: tasima++; break; } }
@@ -82,6 +83,13 @@ namespace Portlight
         public GemiAsama asama = GemiAsama.Yok;
         public double gemiSayac, asamaSayac, gemiKalan, gemiKapasite, saha;
         public int kuyruk;   // açıkta bekleyen gemi sayısı (en fazla 2)
+        // olay etkileri (OlayYoneticisi ve mini etkileşimler ayarlar)
+        public double vincCarpan = 1, kaldirmaBonus = 1;
+        public bool siradakiVip, siradakiSogutmali, aktifVip, aktifSogutmali;
+        public double yanasmaSure;   // bu geminin rıhtımda geçirdiği süre
+        public const double VipEkCarpan = 2, SogutmaliEkCarpan = 1, SogutmaliLimit = 60;
+        public struct GemiOzet { public bool vip, sogutmali, zamaninda; public double bonus; }
+        public event Action<GemiOzet> GemiBosaldi;
         public int gemiSinif;
         public event Action<int> GemiGeldi;      // sınıf
         public event Action GemiAyrildi;
@@ -101,13 +109,25 @@ namespace Portlight
             switch (asama)
             {
                 case GemiAsama.Yok:
-                    if (kuyruk > 0) { kuyruk--; asama = GemiAsama.Gelis; asamaSayac = 0; gemiSinif = Ekonomi.GemiSinifi(v.rihtim); gemiKapasite = gemiKalan = Ekonomi.GemiKapasite(v.rihtim); GemiGeldi?.Invoke(gemiSinif); }
+                    if (kuyruk > 0) { kuyruk--; asama = GemiAsama.Gelis; asamaSayac = 0; aktifVip = siradakiVip; aktifSogutmali = siradakiSogutmali; siradakiVip = siradakiSogutmali = false; kaldirmaBonus = 1; yanasmaSure = 0; gemiSinif = Ekonomi.GemiSinifi(v.rihtim); gemiKapasite = gemiKalan = Ekonomi.GemiKapasite(v.rihtim); GemiGeldi?.Invoke(gemiSinif); }
                     break;
                 case GemiAsama.Gelis:
                     asamaSayac += dt; if (asamaSayac >= Ekonomi.GelisSure) asama = GemiAsama.Yanasik;
                     break;
                 case GemiAsama.Yanasik:
-                    if (gemiKalan <= 0) { asama = GemiAsama.Ayrilis; asamaSayac = 0; GemiAyrildi?.Invoke(); }
+                    yanasmaSure += dt;
+                    if (gemiKalan <= 0)
+                    {
+                        // olay bonusları: VIP (+2 kat) ve zamanında soğutmalı (+1 kat), doğrudan kasaya
+                        var o = new GemiOzet { vip = aktifVip, sogutmali = aktifSogutmali, zamaninda = yanasmaSure <= SogutmaliLimit };
+                        double temel = gemiKapasite * Ekonomi.KonteynerDeger(v);
+                        if (aktifVip) o.bonus += temel * VipEkCarpan;
+                        if (aktifSogutmali && o.zamaninda) o.bonus += temel * SogutmaliEkCarpan;
+                        if (o.bonus > 0) { v.kasa += o.bonus; v.toplam += o.bonus; }
+                        if (aktifVip || aktifSogutmali) GemiBosaldi?.Invoke(o);
+                        aktifVip = aktifSogutmali = false;
+                        asama = GemiAsama.Ayrilis; asamaSayac = 0; GemiAyrildi?.Invoke();
+                    }
                     break;
                 case GemiAsama.Ayrilis:
                     asamaSayac += dt; if (asamaSayac >= Ekonomi.AyrilisSure) asama = GemiAsama.Yok;
@@ -115,7 +135,7 @@ namespace Portlight
             }
             // boşaltma: vinç hızı, gemide kalan ve sahadaki boş yer sınırlar
             double b = 0;
-            if (asama == GemiAsama.Yanasik) { b = Math.Min(Ekonomi.VincHiz(v.vinc) * dt, Math.Min(gemiKalan, Math.Max(0, SahaKap - saha))); gemiKalan -= b; saha += b; }
+            if (asama == GemiAsama.Yanasik) { b = Math.Min(Ekonomi.VincHiz(v.vinc) * vincCarpan * kaldirmaBonus * dt, Math.Min(gemiKalan, Math.Max(0, SahaKap - saha))); gemiKalan -= b; saha += b; }
             SonBosaltmaHizi = dt > 0 ? b / dt : 0;
             // taşıma: sahadan çıkış → kasa
             double t = Math.Min(Ekonomi.TasimaHiz(v.tasima) * dt, saha); saha -= t;
