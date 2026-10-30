@@ -263,6 +263,192 @@ def direk():
     p.append(kutu('lamba', (0.22, 0.12, 0.05), (0.42, 0, 2.34), 'P_isik', 0.01))
     birlestir(p, 'Direk'); disari('Direk')
 
-MODELLER = dict(Konteyner=konteyner, Vinc=vinc, Gemi=gemi, Romorkor=romorkor, Tir=tir, Fener=fener, Ofis=ofis, Rihtim=rihtim, Direk=direk)
+
+# ------------------------------------------------------------------ 40'LIK, SOĞUTMALI, TANK KONTEYNER
+def _konteyner_govde(p, L, W, H, govde='P_govde'):
+    p.append(kutu('g', (L - 0.04, W - 0.04, H - 0.04), (0, 0, H / 2), govde, 0.006))
+    n = max(6, int(L / 0.2))
+    for s_ in (-1, 1):
+        for i in range(n):
+            x = -L / 2 + 0.16 + i * (L - 0.32) / (n - 1)
+            p.append(kutu('o', (0.07, 0.008, H - 0.12), (x, s_ * (W / 2 - 0.016), H / 2), govde, 0.003))
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            p.append(kutu('k', (0.05, 0.05, H), (sx * (L / 2 - 0.025), sy * (W / 2 - 0.025), H / 2), govde, 0.004))
+    for sy in (-1, 1):
+        p.append(kutu('r', (L, 0.04, 0.04), (0, sy * (W / 2 - 0.02), H - 0.02), govde, 0.004))
+        p.append(kutu('r', (L, 0.045, 0.05), (0, sy * (W / 2 - 0.022), 0.025), govde, 0.004))
+
+def konteyner40():
+    sifirla(); L, W, H = 2.48, 0.49, 0.52; p = []; _konteyner_govde(p, L, W, H)
+    p.append(kutu('kc', (0.006, 0.006, H - 0.1), (L / 2 - 0.004, 0, H / 2), 'P_komur', 0))
+    for y in (-0.17, -0.07, 0.07, 0.17): p.append(silindir('kb', 0.008, H - 0.12, (L / 2 - 0.002, y, H / 2), 'P_celik', 8, 0))
+    birlestir(p, 'Konteyner40'); disari('Konteyner40')
+
+def konteynerSogutmali():
+    sifirla(); L, W, H = 1.22, 0.49, 0.52; p = []; _konteyner_govde(p, L, W, H, 'P_beyaz')
+    p.append(kutu('unite', (0.05, W - 0.1, H - 0.1), (-L / 2 - 0.005, 0, H / 2), 'P_celik', 0.006))
+    for i in range(5): p.append(kutu('izgara', (0.012, W - 0.16, 0.025), (-L / 2 - 0.03, 0, 0.12 + i * 0.065), 'P_komur', 0))
+    p.append(kutu('serit', (L - 0.06, W + 0.004, 0.05), (0, 0, H - 0.09), 'P_govde', 0.004))
+    birlestir(p, 'KonteynerSogutmali'); disari('KonteynerSogutmali')
+
+def konteynerTank():
+    sifirla(); L, W, H = 1.22, 0.49, 0.52; p = []
+    for sx in (-1, 1):
+        for sy in (-1, 1): p.append(kutu('k', (0.045, 0.045, H), (sx * (L / 2 - 0.022), sy * (W / 2 - 0.022), H / 2), 'P_komur', 0.004))
+        p.append(kutu('cU', (0.045, W, 0.045), (sx * (L / 2 - 0.022), 0, H - 0.022), 'P_komur', 0.004))
+        p.append(kutu('cA', (0.045, W, 0.045), (sx * (L / 2 - 0.022), 0, 0.022), 'P_komur', 0.004))
+    for sy in (-1, 1):
+        p.append(kutu('rU', (L, 0.04, 0.04), (0, sy * (W / 2 - 0.02), H - 0.02), 'P_komur', 0.004)); p.append(kutu('rA', (L, 0.04, 0.04), (0, sy * (W / 2 - 0.02), 0.02), 'P_komur', 0.004))
+    p.append(silindir('tank', 0.235, L - 0.12, (0, 0, H / 2), 'P_govde', 28, 0.05, don=(0, 90, 0)))
+    for sx in (-1, 1): p.append(kutu('eyer', (0.06, W - 0.06, 0.12), (sx * (L / 2 - 0.18), 0, 0.08), 'P_komur', 0.006))
+    p.append(silindir('kapak', 0.05, 0.04, (0, 0, H / 2 + 0.22), 'P_celik', 12, 0.006))
+    birlestir(p, 'KonteynerTank'); disari('KonteynerTank')
+
+# ------------------------------------------------------------------ SAHA VİNCİ (RTG: lastik tekerlekli portal)
+def sahaVinci():
+    sifirla(); kok = bpy.data.objects.new('SahaVinci', None); bpy.context.collection.objects.link(kok)
+    p = []; Y = 'P_okra'; ac, ar, h = 2.6, 1.5, 2.55   # açıklık (y: 4 konteyner + şerit), ayak arası (x)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            p.append(kutu('ayak', (0.13, 0.13, h), (sx * ar / 2, sy * ac / 2, h / 2 + 0.18), Y, 0.012))
+            p.append(silindir('teker', 0.12, 0.12, (sx * ar / 2, sy * ac / 2, 0.12), 'P_komur', 16, 0.01, don=(90, 0, 0)))
+        p.append(kutu('alt', (0.12, 0.14, 0.12), (sx * ar / 2, 0, 0.3), Y, 0.01))
+    for sy in (-1, 1): p.append(kutu('bag', (ar + 0.13, 0.16, 0.12), (0, sy * ac / 2, 0.33), Y, 0.01))
+    for sx in (-1, 1): p.append(kutu('kiris', (0.2, ac + 0.3, 0.26), (sx * ar / 2, 0, h + 0.3), Y, 0.015))
+    for sy in (-1, 1): p.append(kutu('kafa', (ar + 0.2, 0.2, 0.26), (0, sy * ac / 2, h + 0.3), Y, 0.015))
+    p.append(kutu('makine', (0.5, 0.5, 0.35), (ar / 2 - 0.1, ac / 2 + 0.1, h + 0.6), 'P_beyaz', 0.02))
+    p.append(kutu('kabin', (0.28, 0.3, 0.26), (0.25, -ac / 2 + 0.4, h + 0.08), 'P_beyaz', 0.015)); p.append(kutu('kc', (0.29, 0.31, 0.09), (0.25, -ac / 2 + 0.4, h + 0.1), 'P_cam', 0.006))
+    birlestir(p, 'SahaVinciGovde').parent = kok
+    a = [kutu('araba', (0.5, 0.42, 0.16), (0, 0, 0), 'P_komur', 0.012)]
+    for sx in (-1, 1): a.append(kiris('askı', (sx * 0.15, 0, -0.08), (sx * 0.15, 0, -1.4), 0.018, 'P_komur'))
+    a.append(kutu('sp', (1.24, 0.26, 0.06), (0, 0, -1.43), 'P_okra', 0.008))
+    ar_ = birlestir(a, 'SahaVinciAraba'); ar_.location = (0, 0.3, h + 0.3); ar_.parent = kok
+    disari('SahaVinci')
+
+# ------------------------------------------------------------------ STRADDLE CARRIER ve REACH STACKER
+def straddle():
+    sifirla(); p = []; Y = 'P_terra'; ar, ac, h = 1.35, 0.62, 0.95
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            p.append(kutu('ayak', (0.08, 0.08, h), (sx * ar / 2, sy * ac / 2, h / 2 + 0.1), Y, 0.008))
+            p.append(silindir('t', 0.09, 0.08, (sx * ar / 2, sy * ac / 2, 0.09), 'P_komur', 14, 0.008, don=(90, 0, 0)))
+        p.append(kutu('yan', (0.08, ac, 0.1), (sx * ar / 2, 0, h + 0.1), Y, 0.008))
+    for sy in (-1, 1): p.append(kutu('ust', (ar + 0.08, 0.12, 0.14), (0, sy * ac / 2, h + 0.12), Y, 0.01))
+    p.append(kutu('kabin', (0.3, 0.26, 0.3), (ar / 2 - 0.1, ac / 2 + 0.05, h + 0.36), 'P_beyaz', 0.015)); p.append(kutu('cam', (0.31, 0.27, 0.1), (ar / 2 - 0.1, ac / 2 + 0.05, h + 0.4), 'P_cam', 0.006))
+    p.append(kutu('motor', (0.4, 0.2, 0.18), (-ar / 2 + 0.25, ac / 2 + 0.04, h + 0.26), 'P_beyaz', 0.012))
+    birlestir(p, 'Straddle'); disari('Straddle')
+
+def reachStacker():
+    sifirla(); p = []; Y = 'P_okra'
+    p.append(kutu('sasi', (1.25, 0.6, 0.25), (0, 0, 0.3), Y, 0.03))
+    for x in (0.38, -0.42):
+        for s_ in (-1, 1): p.append(silindir('t', 0.15, 0.13, (x, s_ * 0.3, 0.15), 'P_komur', 16, 0.012, don=(90, 0, 0)))
+    p.append(kutu('kabin', (0.36, 0.34, 0.38), (-0.05, -0.08, 0.62), 'P_beyaz', 0.02)); p.append(kutu('cam', (0.37, 0.35, 0.16), (-0.05, -0.08, 0.68), 'P_cam', 0.008))
+    p.append(kutu('karsi', (0.3, 0.56, 0.3), (-0.5, 0, 0.55), Y, 0.03))
+    p.append(kiris('bom', (-0.35, 0.12, 0.6), (0.75, 0.12, 1.25), 0.13, Y)); p.append(kiris('piston', (0.05, 0.12, 0.45), (0.45, 0.12, 0.95), 0.05, 'P_celik'))
+    p.append(kutu('spreader', (0.12, 1.1, 0.08), (0.8, 0.12, 1.2), 'P_komur', 0.008))
+    birlestir(p, 'ReachStacker'); disari('ReachStacker')
+
+# ------------------------------------------------------------------ DEPO, GÜMRÜK KAPISI
+def depo():
+    sifirla(); p = []; L, W, H = 4.2, 2.0, 1.1
+    p.append(kutu('govde', (L, W, H), (0, 0, H / 2), 'P_beyaz', 0.02))
+    for i in range(4):   # testere dişli çatı
+        x = -L / 2 + L / 8 + i * L / 4
+        bm = bmesh.new(); pts = [(-L / 8, 0), (L / 8, 0), (L / 8, 0.42), (-L / 8 + 0.05, 0.05)]
+        a_ = [bm.verts.new((x + px, -W / 2, H + pz)) for px, pz in pts]; b_ = [bm.verts.new((x + px, W / 2, H + pz)) for px, pz in pts]
+        bm.faces.new(a_[::-1]); bm.faces.new(b_)
+        for j in range(4): bm.faces.new((a_[j], a_[(j + 1) % 4], b_[(j + 1) % 4], b_[j]))
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:]); p.append(nesne('dis', bm, 'P_terra', 0.01))
+        p.append(kutu('cam', (0.03, W - 0.1, 0.32), (x + L / 8 - 0.02, 0, H + 0.2), 'P_cam', 0.004))
+    for i in range(3): p.append(kutu('kapi', (0.7, 0.03, 0.75), (-1.2 + i * 1.2, -W / 2 - 0.005, 0.38), 'P_celik', 0.006))
+    p.append(kutu('rampa', (L, 0.35, 0.12), (0, -W / 2 - 0.17, 0.06), 'P_rihtim', 0.01))
+    birlestir(p, 'Depo'); disari('Depo')
+
+def gumruk():
+    sifirla(); p = []
+    p.append(kutu('cati', (3.0, 1.3, 0.12), (0, 0, 1.05), 'P_beyaz', 0.02)); p.append(kutu('catiSerit', (3.02, 1.32, 0.05), (0, 0, 0.98), 'P_terra', 0.006))
+    for x in (-1.0, 0.0, 1.0):
+        p.append(kutu('kulube', (0.32, 0.4, 0.62), (x, 0, 0.31), 'P_beyaz', 0.015)); p.append(kutu('cam', (0.33, 0.41, 0.18), (x, 0, 0.42), 'P_cam', 0.006))
+        p.append(kutu('kolon', (0.06, 0.06, 0.4), (x, 0, 0.82), 'P_celik', 0))
+    for x in (-0.5, 0.5):
+        p.append(kutu('bariyer', (0.04, 0.55, 0.04), (x, -0.42, 0.42), 'P_terra', 0.004)); p.append(kutu('bDir', (0.08, 0.08, 0.45), (x, -0.12, 0.22), 'P_komur', 0.006))
+    birlestir(p, 'Gumruk'); disari('Gumruk')
+
+# ------------------------------------------------------------------ TREN: lokomotif + yük vagonu
+def lokomotif():
+    sifirla(); p = []
+    p.append(kutu('sasi', (1.9, 0.5, 0.1), (0, 0, 0.18), 'P_komur', 0.008))
+    p.append(kutu('govde', (1.5, 0.46, 0.42), (-0.1, 0, 0.44), 'P_terra', 0.03)); p.append(kutu('kabin', (0.42, 0.48, 0.5), (0.62, 0, 0.48), 'P_beyaz', 0.03))
+    p.append(kutu('cam', (0.43, 0.49, 0.14), (0.62, 0, 0.6), 'P_cam', 0.008)); p.append(kutu('serit', (1.52, 0.47, 0.06), (-0.1, 0, 0.3), 'P_beyaz', 0.006))
+    for x in (-0.65, -0.35, 0.35, 0.65):
+        for s_ in (-1, 1): p.append(silindir('t', 0.08, 0.04, (x, s_ * 0.2, 0.08), 'P_komur', 12, 0.004, don=(90, 0, 0)))
+    birlestir(p, 'Lokomotif'); disari('Lokomotif')
+
+def vagon():
+    sifirla(); p = []
+    p.append(kutu('platform', (2.6, 0.5, 0.08), (0, 0, 0.2), 'P_komur', 0.008))
+    for x in (-1.0, 1.0):
+        for s_ in (-1, 1): p.append(silindir('t', 0.08, 0.04, (x, s_ * 0.2, 0.08), 'P_komur', 12, 0.004, don=(90, 0, 0)))
+    birlestir(p, 'Vagon'); disari('Vagon')
+
+def ray():
+    sifirla(); p = []
+    for i in range(10): p.append(kutu('travers', (0.08, 0.7, 0.04), (-1 + 0.1 + i * 0.2, 0, 0.02), 'P_tas', 0))
+    for s_ in (-1, 1): p.append(kutu('ray', (2.0, 0.035, 0.04), (0, s_ * 0.2, 0.06), 'P_celik', 0))
+    birlestir(p, 'Ray'); disari('Ray')
+
+# ------------------------------------------------------------------ TEKNELER, ŞAMANDIRA, DETAY
+def yelkenli():
+    sifirla(); p = []; L = 1.3
+    bm = bmesh.new(); hal = []
+    for i in range(11):
+        t = i / 10; x = -L / 2 + t * L; w = 0.42 * (math.cos(max(0, t - 0.5) / 0.5 * math.pi / 2) ** 0.8 if t > 0.5 else 0.9 + 0.1 * t / 0.5) + 0.01
+        pts = [(-w / 2, 0.22), (-w / 2 + 0.03, 0.05), (0, -0.02), (w / 2 - 0.03, 0.05), (w / 2, 0.22)]
+        hal.append([bm.verts.new((x, a, b)) for a, b in pts])
+    for i in range(10):
+        for j in range(4): bm.faces.new((hal[i][j], hal[i + 1][j], hal[i + 1][j + 1], hal[i][j + 1]))
+        bm.faces.new((hal[i][4], hal[i + 1][4], hal[i + 1][0], hal[i][0]))
+    bm.faces.new(list(reversed(hal[0]))); bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:]); p.append(nesne('g', bm, 'P_beyaz', 0.01))
+    p.append(kutu('kabin', (0.36, 0.22, 0.1), (-0.1, 0, 0.27), 'P_beyaz', 0.02)); p.append(silindir('direk', 0.015, 1.5, (0.05, 0, 0.97), 'P_celik', 8, 0))
+    bm = bmesh.new(); v = [bm.verts.new(q) for q in [(0.06, 0, 0.3), (0.06, 0, 1.68), (-0.5, 0, 0.32)]]; bm.faces.new(v); p.append(nesne('yelken', bm, 'P_beyaz', 0))
+    bm = bmesh.new(); v = [bm.verts.new(q) for q in [(0.08, 0, 1.55), (0.62, 0, 0.26), (0.08, 0, 0.3)]]; bm.faces.new(v); p.append(nesne('flok', bm, 'P_gul', 0))
+    birlestir(p, 'Yelkenli'); disari('Yelkenli')
+
+def balikci():
+    sifirla(); p = []; L = 1.2
+    bm = bmesh.new(); hal = []
+    for i in range(11):
+        t = i / 10; x = -L / 2 + t * L; w = 0.5 * (math.cos(max(0, t - 0.6) / 0.4 * math.pi / 2) ** 0.7 if t > 0.6 else 1) + 0.01; z1 = 0.28 + (0.08 * ((t - 0.7) / 0.3) ** 2 if t > 0.7 else 0)
+        pts = [(-w / 2, z1), (-w / 2 + 0.04, 0.04), (w / 2 - 0.04, 0.04), (w / 2, z1)]
+        hal.append([bm.verts.new((x, a, b)) for a, b in pts])
+    for i in range(10):
+        for j in range(3): bm.faces.new((hal[i][j], hal[i + 1][j], hal[i + 1][j + 1], hal[i][j + 1]))
+        bm.faces.new((hal[i][3], hal[i + 1][3], hal[i + 1][0], hal[i][0]))
+    bm.faces.new(list(reversed(hal[0]))); bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:]); p.append(nesne('g', bm, 'P_lacivert', 0.012))
+    p.append(kutu('band', (L * 0.8, 0.52, 0.05), (-0.05, 0, 0.24), 'P_beyaz', 0.006)); p.append(kutu('kabin', (0.3, 0.3, 0.3), (-0.2, 0, 0.42), 'P_beyaz', 0.02)); p.append(kutu('cam', (0.31, 0.31, 0.09), (-0.2, 0, 0.48), 'P_cam', 0.006))
+    p.append(silindir('direk', 0.012, 0.6, (0.15, 0, 0.6), 'P_komur', 6, 0)); p.append(kiris('bumba', (0.15, 0, 0.85), (0.5, 0, 0.4), 0.012, 'P_komur'))
+    birlestir(p, 'Balikci'); disari('Balikci')
+
+def samandira():
+    sifirla(); p = [silindir('g', 0.14, 0.24, (0, 0, 0.12), 'P_govde', 16, 0.01, r2=0.1), silindir('t', 0.03, 0.22, (0, 0, 0.35), 'P_komur', 8, 0), kutu('isik', (0.07, 0.07, 0.07), (0, 0, 0.48), 'P_isik', 0.01)]
+    birlestir(p, 'Samandira'); disari('Samandira')
+
+def yukGrubu():
+    sifirla(); p = []
+    for i, (x, y) in enumerate([(0, 0), (0.42, 0), (0, 0.42)]):
+        p.append(kutu('palet', (0.38, 0.38, 0.05), (x, y, 0.025), 'P_tas', 0.005)); p.append(kutu('yuk', (0.34, 0.34, 0.26 + 0.06 * i), (x, y, 0.05 + (0.26 + 0.06 * i) / 2), 'P_kum', 0.015))
+    for i in range(4): p.append(silindir('varil', 0.09, 0.26, (0.5 + (i % 2) * 0.19, 0.45 + (i // 2) * 0.19, 0.13), 'P_lacivert' if i % 3 else 'P_terra', 14, 0.008))
+    birlestir(p, 'YukGrubu'); disari('YukGrubu')
+
+def kaya():
+    sifirla(); import random; random.seed(3); p = []
+    for i in range(7):
+        b = kutu('k', (0.5 + random.random() * 0.4, 0.45 + random.random() * 0.3, 0.35 + random.random() * 0.3), ((i % 4) * 0.45 - 0.7, (i // 4) * 0.45 - 0.2, 0.15), 'P_tas', 0.06, don=(random.random() * 20, random.random() * 20, random.random() * 90))
+        p.append(b)
+    birlestir(p, 'Kaya'); disari('Kaya')
+
+MODELLER = dict(Konteyner40=konteyner40, KonteynerSogutmali=konteynerSogutmali, KonteynerTank=konteynerTank, SahaVinci=sahaVinci, Straddle=straddle, ReachStacker=reachStacker, Depo=depo, Gumruk=gumruk, Lokomotif=lokomotif, Vagon=vagon, Ray=ray, Yelkenli=yelkenli, Balikci=balikci, Samandira=samandira, YukGrubu=yukGrubu, Kaya=kaya, Konteyner=konteyner, Vinc=vinc, Gemi=gemi, Romorkor=romorkor, Tir=tir, Fener=fener, Ofis=ofis, Rihtim=rihtim, Direk=direk)
 for ad, f in MODELLER.items():
     if not SADECE or ad in SADECE: f()
