@@ -2,9 +2,9 @@
 
 *A calm harbor tycoon for iOS and Android.* Dock ships, unload containers with cranes, stack the yard, ship cargo out by truck and rail, and grow a quiet cove into the busiest port on eight coasts.
 
-![Concept](Docs/concept-harbor.png)
+![Target frame (M0)](Docs/target-frame-m0.png)
 
-> Status: **pre-production (M0)**. Concept frame above is a blockout render, not final art.
+> Status: **pre-production (M0)**. Target frame above: Blender-modelled assets rendered in Unity with the custom minimal shaders (no UI yet).
 
 ## Highlights
 - **Premium minimal art direction**: soft single-sun lighting, coloured shadows, muted palette, orthographic isometric camera. No outlines, no cartoon proportions.
