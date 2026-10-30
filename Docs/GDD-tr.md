@@ -1,8 +1,8 @@
 # LİMAN — Oyun Tasarım Belgesi (GDD) v1.0
 
-> Çalışma adı: **Liman** (İngilizce aday: *Harbor Line*; ad ve marka kontrolü M0'da). Tolak Studio Oyun #2.
+> Ad: **Portlight** (mağaza başlığı: *Portlight: Harbor Tycoon*). Tolak Studio Oyun #2. Unity projesi `~/Desktop/Oyunlar/unity/portlight`.
 > Motor: Unity 6.4 + URP (mobil), modeller Blender. Görsel stil: **premium minimal** (`docs/Unity-El-Kitabi.md` §2.5).
-> Hazırlayan: Claude, 30 Ekim 2026. İkinci görüş: Gemini (`assets/danis/gunluk.md`). Durum: **Abdullah onayı bekliyor.**
+> Hazırlayan: Claude, 30 Ekim 2026. İkinci görüş: Gemini (`assets/danis/gunluk.md`). Durum: **onaylandı (30 Ekim 2026), M0 başladı.**
 > Konsept görseli: `docs/konseptler/unity-2026-10-30/konsept_Liman.png`.
 
 ---
@@ -288,9 +288,9 @@ Toplam lansmana kadar ~7-8 hafta (tek oyun odaklı). Her kilometre taşının so
 | Ad/marka çakışması | M0'da TÜRKPATENT, EUIPO, USPTO, mağaza araması |
 | Mağaza politikası (rastgele kutu) | parayla doğrudan kutu yok, olasılıklar açık |
 
-## 18. Açık kararlar (Abdullah)
-1. Oyunun adı (aday: Harbor Line / Quayside / Tidewell; marka taraması sonrası).
-2. Reklam altyapısı: AdMob (mevcut) mı, LevelPlay mi?
-3. Uzak git deposu (GitHub özel) açılsın mı?
-4. Test pazarı ülkesi.
-5. Fiyat tablosu onayı (§9.2).
+## 18. Kararlar (30 Ekim 2026)
+1. **Ad: Portlight** (Claude kararı, Abdullah yetki verdi). Liman feneri + liman ışıkları: tema ile bağlantılı, kısa, akılda kalır, sakin/premium his. Mağaza başlığı *Portlight: Harbor Tycoon* (ASO anahtar kelimesi başlıkta). Web/mağaza taramasında oyun çakışması yok; "Harbor Line" (benzer adlı küçük uygulamalar) ve "Tidewell" (aynı adlı oyun ve uygulama var) elendi. **Resmi marka sorgusu (TÜRKPATENT, EUIPO TMview, USPTO) yayından önce yapılacak.** Bundle: `com.tolakstudio.portlight`.
+2. **Reklam: AdMob** (mevcut hesap, Deep Glow ile aynı). Gelir farkını asıl yaratan şey ağ değil mediasyon (birden fazla ağın teklif vermesi); M5 yumuşak lansmanda AdMob mediasyonu (Unity Ads, AppLovin, Meta) ya da LevelPlay ile A/B karşılaştırması yapılır, kazandıran kalır. LevelPlay için ayrı hesap gerekir (Abdullah açar).
+3. **Kod deposu:** Abdullah'ın kendi GitHub hesabında **özel (private)** depo; ileride iş başvurusunda portföy olarak gösterilecek: İngilizce README, temiz commit geçmişi, sır/anahtar yok, Git LFS.
+4. **Test pazarı: Türkiye**, sonra **global** lansman (tüm dünya). Dil: tr + en ilk sürümde.
+5. **Fiyat tablosu (§9.2) onaylandı.**
