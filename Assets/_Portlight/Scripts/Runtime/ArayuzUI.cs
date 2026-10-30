@@ -8,7 +8,7 @@ namespace Portlight
     /// uçan para yazıları ve çevrimdışı kazanç penceresi. Sade, yarı saydam açık paneller; tek vurgu rengi terrakota.
     public class ArayuzUI : MonoBehaviour
     {
-        public Sprite yuvarlak; public Font yazi;
+        public Sprite yuvarlak; public Font yazi, yaziKalin;
         public Camera kamera;
         static readonly Color Komur = Hex("#2E3140"), Gri = Hex("#5E6272"), Terra = Hex("#C1634A"), Panel = new Color(0.97f, 0.96f, 0.94f, 0.92f), KartRenk = new Color(0.98f, 0.97f, 0.95f, 1f), Pasif = Hex("#B9B3AB"), Yesil = Hex("#4F8A6E");
         static Color Hex(string h) { ColorUtility.TryParseHtmlString(h, out var c); return c; }
@@ -127,7 +127,7 @@ namespace Portlight
             {
                 var a = sagUst ? new Vector2(1, 1) : ortaUst ? new Vector2(0.5f, 1) : new Vector2(0, 1); rt.anchorMin = rt.anchorMax = a; rt.pivot = a; rt.sizeDelta = boy; rt.anchoredPosition = konum;
             }
-            var t = go.GetComponent<Text>(); t.font = yazi; t.fontSize = boyut; t.color = renk; t.alignment = hiza; t.text = s; t.fontStyle = kalin ? FontStyle.Bold : FontStyle.Normal;
+            var t = go.GetComponent<Text>(); t.font = kalin && yaziKalin ? yaziKalin : yazi; t.fontSize = boyut; t.color = renk; t.alignment = hiza; t.text = s; t.fontStyle = kalin && !yaziKalin ? FontStyle.Bold : FontStyle.Normal;
             t.horizontalOverflow = HorizontalWrapMode.Overflow; t.verticalOverflow = VerticalWrapMode.Overflow; t.raycastTarget = false; return t;
         }
     }

@@ -59,7 +59,7 @@ public static class OyunSahnesi
         var cs = cgo.GetComponent<CanvasScaler>(); cs.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; cs.referenceResolution = new Vector2(1170, 2532); cs.matchWidthOrHeight = 0.5f;
         var alan = new GameObject("GuvenliAlan", typeof(RectTransform)); var art = (RectTransform)alan.transform; art.SetParent(cgo.transform, false);
         art.anchorMin = Vector2.zero; art.anchorMax = Vector2.one; art.offsetMin = new Vector2(0, 40); art.offsetMax = new Vector2(0, -80);
-        var ui = alan.AddComponent<ArayuzUI>(); ui.yuvarlak = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd"); ui.yazi = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"); ui.kamera = cam;
+        var ui = alan.AddComponent<ArayuzUI>(); ui.yuvarlak = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd"); ui.yazi = AssetDatabase.LoadAssetAtPath<Font>("Assets/_Portlight/UI/Fonts/Manrope-Medium.ttf"); ui.yaziKalin = AssetDatabase.LoadAssetAtPath<Font>("Assets/_Portlight/UI/Fonts/Manrope-ExtraBold.ttf"); ui.kamera = cam;
         oyun.arayuz = ui;
         new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule));
 
