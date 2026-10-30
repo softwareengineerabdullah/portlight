@@ -25,6 +25,8 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
+    - _GeceParla: 1
+    - _Glow: 0
     - _HeightDark: 0
     - _HeightMax: 4
     - _HeightMin: 0
@@ -32,6 +34,7 @@ Material:
     - _Wrap: 0.35
     m_Colors:
     - _BaseColor: {r: 2.4, g: 2.127059, b: 1.6564707, a: 2.4}
+    - _GlowColor: {r: 3.2, g: 2.72, b: 1.9200001, a: 3.2}
     - _ShadeColor: {r: 1, g: 1, b: 1, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

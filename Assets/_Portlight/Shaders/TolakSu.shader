@@ -29,6 +29,7 @@ Shader "Tolak/Su"
             CBUFFER_START(UnityPerMaterial)
                 half4 _Shallow, _Deep, _Glint; half _ShoreZ, _Fade, _GlintAmount, _ShadowStrength;
             CBUFFER_END
+            half _TolakGece; half4 _TolakGeceRenk;
             struct A { float4 pos : POSITION; float3 n : NORMAL; };
             struct V { float4 pos : SV_POSITION; float3 wp : TEXCOORD0; half fog : TEXCOORD1; };
             V vert (A i) { V o; VertexPositionInputs p = GetVertexPositionInputs(i.pos.xyz); o.pos = p.positionCS; o.wp = p.positionWS; o.fog = ComputeFogFactor(p.positionCS.z); return o; }
@@ -46,6 +47,7 @@ Shader "Tolak/Su"
                 Light L = GetMainLight(TransformWorldToShadowCoord(i.wp));
                 col *= lerp(1, L.shadowAttenuation, _ShadowStrength);
                 col *= lerp(half3(1,1,1), L.color, 0.25);
+                col = lerp(col, col * _TolakGeceRenk.rgb, _TolakGece);
                 return half4(MixFog(col, i.fog), 1);
             }
             ENDHLSL

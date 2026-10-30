@@ -9,6 +9,8 @@ using static TS;
 public static class HedefEkran
 {
     const string MODEL = "Assets/_Portlight/Art/Models/";
+    /// Oyun sahnesi kurulurken true: hareketli nesneler (ana gemi, yoldaki tırlar, asılı konteyner) eklenmez, saha konteynerleri listelenir.
+    public static bool OyunModu; public static readonly List<GameObject> SahaListesi = new(); public static readonly List<GameObject> Vincler = new();
 
     // ------------------------------------------------------------ paletler: ad → (renk, gölge tonu)
     class Palet
@@ -64,6 +66,7 @@ public static class HedefEkran
     [MenuItem("Portlight/Hedef Ekranı/Palet B (Pastel)")] public static void KurB() => Kur(B);
     [MenuItem("Portlight/Hedef Ekranı/Palet C (Altın Saat)")] public static void KurC() => Kur(C);
     public static void Kur(string harf) => Kur(harf == "A" ? A : harf == "B" ? B : C);
+    public static void KurOyun() { OyunModu = true; SahaListesi.Clear(); Vincler.Clear(); try { Kur(A); } finally { OyunModu = false; } }
 
     static void Kur(Palet p)
     {
@@ -109,7 +112,8 @@ public static class HedefEkran
         // ---- depo, gümrük kapısı, ofis, yükler
         Model("Depo", new Vector3(-6.2f, 0, -13.4f), 0); Model("YukGrubu", new Vector3(-3.4f, 0, -12.8f), 0);
         Model("Gumruk", new Vector3(1.8f, 0, -13.4f), 0); Model("Ofis", new Vector3(8.8f, 0, -13.4f), 0);
-        Model("Tir", new Vector3(1.8f, 0, -14.4f), 90); Kont("Konteyner", new Vector3(1.8f, 0.2f, -14.1f), 90, "okra");
+        if (!OyunModu) { Model("Tir", new Vector3(1.8f, 0, -14.4f), 90); Kont("Konteyner", new Vector3(1.8f, 0.2f, -14.1f), 90, "okra"); }
+        else { K("asfalt", new Vector3(-0.5f, -0.115f, -15.55f), new Vector3(70, 0.01f, 1.5f)); for (int i = 0; i < 24; i++) K("beyaz", new Vector3(-17f + i * 1.5f, -0.105f, -15.55f), new Vector3(0.6f, 0.004f, 0.05f)); }
 
         // ---- mendirek, kayalar, fener
         K("tas", new Vector3(11.5f, -0.35f, 2.6f), new Vector3(3.2f, 0.7f, 1.1f)); K("tas", new Vector3(13.2f, -0.35f, 4.6f), new Vector3(1.1f, 0.7f, 5.0f));
@@ -117,24 +121,24 @@ public static class HedefEkran
         Model("Fener", new Vector3(13.2f, 0, 6.4f), 0);
 
         // ---- gemiler ve tekneler
-        var gemi = Model("Gemi", new Vector3(0.6f, -0.6f, 3.2f), 0);
-        GemiYuk(gemi.transform, 0.95f, new[] { 2, 3, 0, 1, 3, 2, 3 });
+        if (!OyunModu) { var gemi = Model("Gemi", new Vector3(0.6f, -0.6f, 3.2f), 0); GemiYuk(gemi.transform, 0.95f, new[] { 2, 3, 0, 1, 3, 2, 3 }); }
         var g2 = Model("Gemi", new Vector3(-9.5f, -0.5f, 12.5f), 12, null, 0.8f); GemiYuk(g2.transform, 0.95f, new[] { 2, 2, 3, 3, 2, 3, 2 });
         Model("Romorkor", new Vector3(7.6f, -0.62f, 5.6f), -150); Model("Romorkor", new Vector3(-6.8f, -0.62f, 10.6f), 30);
-        Model("Yelkenli", new Vector3(5.5f, -0.4f, 12.5f), 25); Model("Yelkenli", new Vector3(-1.5f, -0.4f, 17f), -35, null, 0.9f);
-        Model("Balikci", new Vector3(-11.5f, -0.42f, 4.5f), 60);
+        if (!OyunModu) { Model("Yelkenli", new Vector3(5.5f, -0.4f, 12.5f), 25); Model("Yelkenli", new Vector3(-1.5f, -0.4f, 17f), -35, null, 0.9f); Model("Balikci", new Vector3(-11.5f, -0.42f, 4.5f), 60); }
+        else Model("MobilVinc", new Vector3(9.0f, 0, -1.6f), 200, "okra");
         Model("Samandira", new Vector3(8.6f, -0.42f, 8.4f), 0, "terra"); Model("Samandira", new Vector3(10.4f, -0.42f, 9.8f), 0, "adacayi");
 
         // ---- rıhtım vinçleri
         foreach (var (x, araba) in new[] { (-2.6f, 2.4f), (3.2f, 3.4f) })
         {
-            var v = Model("Vinc", new Vector3(x, 0, -1.2f), 0);
+            var v = Model("Vinc", new Vector3(x, 0, -1.2f), 0); Vincler.Add(v);
+            if (x > 0) foreach (var rd in v.GetComponentsInChildren<Renderer>()) { var ms = rd.sharedMaterials; for (int i = 0; i < ms.Length; i++) if (ms[i] == M["terra"]) ms[i] = M["petrol"]; rd.sharedMaterials = ms; }   // 2. vinç: petrol bom (çeşitlilik)
             var a = v.transform.Find("VincAraba"); if (a != null) a.localPosition = new Vector3(0, a.localPosition.y, araba);
         }
-        Kont("Konteyner", new Vector3(3.2f, 1.45f, 2.2f), 0, "okra");
+        if (!OyunModu) Kont("Konteyner", new Vector3(3.2f, 1.45f, 2.2f), 0, "okra");
 
         // ---- tırlar, direkler, ağaçlar
-        foreach (var (x, renk, tip) in new[] { (-6.0f, "petrol", "Konteyner"), (0.8f, "terra", "KonteynerSogutmali"), (6.5f, "", "") })
+        if (!OyunModu) foreach (var (x, renk, tip) in new[] { (-6.0f, "petrol", "Konteyner"), (0.8f, "terra", "KonteynerSogutmali"), (6.5f, "", "") })
         {
             Model("Tir", new Vector3(x, 0, -2.55f), 0);
             if (tip != "") Kont(tip, new Vector3(x - 0.3f, 0.2f, -2.55f), 0, renk);
@@ -154,6 +158,10 @@ public static class HedefEkran
 
     /// İstif bloğu: 3 sütun (x) × 4 sıra (z). tür: "20" iki renk, "40" (iki sütunu kaplar), "sog" soğutmalı, "tank".
     static void Blok(int bx, int bz, string tur, string r1, string r2)
+    {
+        sahaKaydi = true; try { BlokIc(bx, bz, tur, r1, r2); } finally { sahaKaydi = false; }
+    }
+    static void BlokIc(int bx, int bz, string tur, string r1, string r2)
     {
         float x0 = -8.4f + bx * 4.6f, z0 = -4.0f - bz * 3.4f; int taban = 2 + (bx + bz) % 2;
         for (int cz = 0; cz < 4; cz++)
@@ -192,7 +200,8 @@ public static class HedefEkran
             }
     }
 
-    static GameObject Kont(string tip, Vector3 p, float ry, string renk) => Model(tip, p, ry, renk);
+    static bool sahaKaydi;
+    static GameObject Kont(string tip, Vector3 p, float ry, string renk) { var o = Model(tip, p, ry, renk); if (OyunModu && sahaKaydi) SahaListesi.Add(o); return o; }
 
     static GameObject Model(string ad, Vector3 p, float ry, string govde = null, float olcek = 1f)
     {

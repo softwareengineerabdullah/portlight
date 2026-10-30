@@ -1,0 +1,136 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 549966b57e4d942d39942bf0904e4d1d, type: 3}
+  m_Name: Katalog
+  m_EditorClassIdentifier: Portlight::Portlight.Katalog
+  modeller:
+  - ad: ArabaHatch
+    prefab: {fileID: 919132149155446097, guid: 42f7d0e58c9aa48c7bf3d99c2c441cec, type: 3}
+  - ad: ArabaSUV
+    prefab: {fileID: 919132149155446097, guid: 99d726ede76e8476fa18d46d567fa076, type: 3}
+  - ad: ArabaSedan
+    prefab: {fileID: 919132149155446097, guid: c519274aa512a458ab6d8bc4320a4b04, type: 3}
+  - ad: Balikci
+    prefab: {fileID: 919132149155446097, guid: 10f8cb0b9bf8e45079796989f50bba69, type: 3}
+  - ad: Depo
+    prefab: {fileID: 919132149155446097, guid: 484d35c32873c43fc9d1c05b7f2c5b48, type: 3}
+  - ad: Direk
+    prefab: {fileID: 919132149155446097, guid: c61bc2ea30c78484fa9bdd3540a593d9, type: 3}
+  - ad: Fener
+    prefab: {fileID: 919132149155446097, guid: 2f02ce359785c40cf865d99d977a7a63, type: 3}
+  - ad: Gemi
+    prefab: {fileID: 919132149155446097, guid: 3f16f77fe8b97402d9ec5048e5f0b288, type: 3}
+  - ad: GemiFeeder
+    prefab: {fileID: 919132149155446097, guid: 7fd638ac14bdb4fa2880d31d2c034882, type: 3}
+  - ad: GemiMega
+    prefab: {fileID: 919132149155446097, guid: e102450666a6d4a19b89f44dc14d7f75, type: 3}
+  - ad: GemiPanamax
+    prefab: {fileID: 919132149155446097, guid: 9ad28a375ec314bde98c942460cff5f2, type: 3}
+  - ad: GemiPostPanamax
+    prefab: {fileID: 919132149155446097, guid: 45b91e4852f5b44a2adbea9d3b9ef40d, type: 3}
+  - ad: Gumruk
+    prefab: {fileID: 919132149155446097, guid: 0846988ff474b493e95c8c393739f6ec, type: 3}
+  - ad: Isci
+    prefab: {fileID: 919132149155446097, guid: 1c391b6d078e741b980d1d5085df5109, type: 3}
+  - ad: Kamyon
+    prefab: {fileID: 919132149155446097, guid: 0548ebb64bc2440468d2804f970cb33a, type: 3}
+  - ad: Kamyonet
+    prefab: {fileID: 919132149155446097, guid: d31b6a834c2b3491e9cb11fa7deec023, type: 3}
+  - ad: Kaya
+    prefab: {fileID: 919132149155446097, guid: 9a904cdecbdd3441f920f567122736bc, type: 3}
+  - ad: Konteyner
+    prefab: {fileID: 919132149155446097, guid: c022e61f5456d421eb727e3cd6673ce3, type: 3}
+  - ad: Konteyner40
+    prefab: {fileID: 919132149155446097, guid: 7b27e663a8dce45afaff26934ef76e81, type: 3}
+  - ad: KonteynerSogutmali
+    prefab: {fileID: 919132149155446097, guid: 630dbd544902c4948b0a862e17c72ebf, type: 3}
+  - ad: KonteynerTank
+    prefab: {fileID: 919132149155446097, guid: 6f1c519cf01cc4a97b921b301103a2cf, type: 3}
+  - ad: Lokomotif
+    prefab: {fileID: 919132149155446097, guid: 37875df88c5644de1a96a64cff02702b, type: 3}
+  - ad: MobilVinc
+    prefab: {fileID: 919132149155446097, guid: a630bc95b68a84e77b245f9cd88812f6, type: 3}
+  - ad: Ofis
+    prefab: {fileID: 919132149155446097, guid: 465c727f2095d4d62ad7fc3fd01a0be8, type: 3}
+  - ad: Ray
+    prefab: {fileID: 919132149155446097, guid: a8cf493c65a5c446ea0907aa5d5464cd, type: 3}
+  - ad: ReachStacker
+    prefab: {fileID: 919132149155446097, guid: e49d7b55fde3e467dbe1e06eb1fdcbdb, type: 3}
+  - ad: Rihtim
+    prefab: {fileID: 919132149155446097, guid: f28770a2f15f94e67bf2b32049503f5a, type: 3}
+  - ad: Romorkor
+    prefab: {fileID: 919132149155446097, guid: c000533ab000a407d9b0b8b592862a0f, type: 3}
+  - ad: SahaVinci
+    prefab: {fileID: 919132149155446097, guid: 786489260efb24295bbff13f8b93f47a, type: 3}
+  - ad: Samandira
+    prefab: {fileID: 919132149155446097, guid: cd065711b48ba4c3c9bb2edbdd416df8, type: 3}
+  - ad: Straddle
+    prefab: {fileID: 919132149155446097, guid: 48ae7f7aa46e14977856b33e9a45d564, type: 3}
+  - ad: Tir
+    prefab: {fileID: 919132149155446097, guid: 637cdf945fa7f45fb950bb60a057c419, type: 3}
+  - ad: TirCift
+    prefab: {fileID: 919132149155446097, guid: 75f3852d45475495bb3dc3de5fd37edd, type: 3}
+  - ad: Vagon
+    prefab: {fileID: 919132149155446097, guid: fc413e9e42d9f42c186962a8787c2fdd, type: 3}
+  - ad: Vinc
+    prefab: {fileID: 919132149155446097, guid: c594b423932a14d38ba0e8bc303dea87, type: 3}
+  - ad: Yelkenli
+    prefab: {fileID: 919132149155446097, guid: 239807e7e82a647cd8a4d7acbcab18e8, type: 3}
+  - ad: YukGrubu
+    prefab: {fileID: 919132149155446097, guid: bd5367fa5db6246eb8c724bcb168359d, type: 3}
+  malzemeler:
+  - ad: beyaz
+    malzeme: {fileID: 2100000, guid: ed0bd37d7dbe54a4f897c3d0af5de49f, type: 2}
+  - ad: terra
+    malzeme: {fileID: 2100000, guid: 31b0db0dc8e6e49c0927e6963a90ae9a, type: 2}
+  - ad: komur
+    malzeme: {fileID: 2100000, guid: 7ccac4b95cca243b289fc6251dfd2067, type: 2}
+  - ad: petrol
+    malzeme: {fileID: 2100000, guid: 796906177e5a44bfca3d2b743e6d5858, type: 2}
+  - ad: cam
+    malzeme: {fileID: 2100000, guid: f6b60a5c9f8274d06a02b9bb7c3f93cc, type: 2}
+  - ad: beton
+    malzeme: {fileID: 2100000, guid: e6ce34439c67d4f12b5b97a990045dfe, type: 2}
+  - ad: rihtim
+    malzeme: {fileID: 2100000, guid: c01a6dd206ca746dbbb488da61bf2160, type: 2}
+  - ad: okra
+    malzeme: {fileID: 2100000, guid: 54b8a443df84346939d55f9ed1d7aa97, type: 2}
+  - ad: celik
+    malzeme: {fileID: 2100000, guid: d1b20a0e3dab14ce9949edd07182315e, type: 2}
+  - ad: adacayi
+    malzeme: {fileID: 2100000, guid: 677d9a2cc37654d0ab48abc3aa4b0616, type: 2}
+  - ad: gul
+    malzeme: {fileID: 2100000, guid: 25cbb29f2cc59405c99e4212f0d4e641, type: 2}
+  - ad: lacivert
+    malzeme: {fileID: 2100000, guid: 915b909125ffe43dba556470023fd5e1, type: 2}
+  - ad: kum
+    malzeme: {fileID: 2100000, guid: 86d6602a852fa48c5bfc410a83a57165, type: 2}
+  - ad: cimen
+    malzeme: {fileID: 2100000, guid: 358a6d86e46224d768a61015e52cf7f2, type: 2}
+  - ad: tas
+    malzeme: {fileID: 2100000, guid: 9cd56f8d0c50442a2b6534fc294bd026, type: 2}
+  - ad: asfalt
+    malzeme: {fileID: 2100000, guid: bd32177081e214a689d268190ded1b60, type: 2}
+  - ad: kopuk
+    malzeme: {fileID: 2100000, guid: 6fcdfb3667205441d828931099eb43c4, type: 2}
+  - ad: isik
+    malzeme: {fileID: 2100000, guid: 75a8fc830cfba4b02b09472352225b5b, type: 2}
+  - ad: su
+    malzeme: {fileID: 2100000, guid: 0876cb1aecdae444b943fa78ba58151b, type: 2}
+  - ad: ten1
+    malzeme: {fileID: 2100000, guid: d992a94fc75a4431f817b387f91f17d6, type: 2}
+  - ad: ten2
+    malzeme: {fileID: 2100000, guid: 0deb4faf700c541cbaa2c867f6a23e81, type: 2}
+  - ad: ten3
+    malzeme: {fileID: 2100000, guid: dcc5361a7eb8d4be392c952a3c87a94b, type: 2}
+  - ad: ten4
+    malzeme: {fileID: 2100000, guid: 12d4a56adc0ff4892b3474044b6516cc, type: 2}

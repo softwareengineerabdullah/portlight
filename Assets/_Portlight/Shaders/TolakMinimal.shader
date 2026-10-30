@@ -11,6 +11,9 @@ Shader "Tolak/Minimal"
         _HeightMin ("Yükseklik alt", Float) = 0
         _HeightMax ("Yükseklik üst", Float) = 5
         _HeightDark ("Alt koyuluk", Range(0,0.5)) = 0.12
+        _GlowColor ("Parlama rengi", Color) = (1,0.85,0.6,1)
+        _Glow ("Sürekli parlama", Range(0,1)) = 0
+        _GeceParla ("Gece parlaması", Range(0,1)) = 0
     }
     SubShader
     {
@@ -18,8 +21,10 @@ Shader "Tolak/Minimal"
         HLSLINCLUDE
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
         CBUFFER_START(UnityPerMaterial)
-            half4 _BaseColor, _ShadeColor; half _ShadowStrength, _Wrap, _HeightMin, _HeightMax, _HeightDark;
+            half4 _BaseColor, _ShadeColor, _GlowColor; half _ShadowStrength, _Wrap, _HeightMin, _HeightMax, _HeightDark, _Glow, _GeceParla;
         CBUFFER_END
+        // gün döngüsü (GunDongusu.cs) tarafından ayarlanan global değerler
+        half _TolakGece; half4 _TolakGeceRenk;
         ENDHLSL
         Pass
         {
@@ -47,6 +52,9 @@ Shader "Tolak/Minimal"
                 col += _BaseColor.rgb * SampleSH(n) * 0.12;
                 half h = saturate((i.wp.y - _HeightMin) / max(0.01, _HeightMax - _HeightMin));
                 col *= 1 - _HeightDark * (1 - h);
+                col = lerp(col, col * _TolakGeceRenk.rgb, _TolakGece);
+                half g = saturate(_Glow + _GeceParla * _TolakGece);
+                col = lerp(col, _GlowColor.rgb, g);
                 return half4(MixFog(col, i.fog), 1);
             }
             ENDHLSL

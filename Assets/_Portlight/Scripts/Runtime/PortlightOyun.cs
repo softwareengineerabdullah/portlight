@@ -1,0 +1,321 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Portlight
+{
+    /// Oyunun ana bileşeni: simülasyonu çalıştırır, görsel akışları (gemi, vinç, saha, araç, işçi, tekne) yönetir,
+    /// kayıt ve çevrimdışı kazancı tutar. Sahne düzeni OyunSahnesi (editör) tarafından kurulur.
+    public class PortlightOyun : MonoBehaviour
+    {
+        public static PortlightOyun Ornek { get; private set; }
+        public Katalog katalog;
+        public Transform dinamik;                 // çalışma zamanında üretilen nesnelerin ebeveyni
+        public Transform[] vincArabalari;         // STS vinç arabaları (VincAraba)
+        public GameObject[] vincler;              // vinç kökleri (2. vinç seviyeyle açılır)
+        public List<GameObject> sahaKonteynerleri = new();   // istif sahası görselleri (alttan üste sıralı)
+        public ArayuzUI arayuz;
+        public GunDongusu gun;
+
+        public LimanVerisi Veri { get; private set; }
+        public LimanSim Sim { get; private set; }
+        const string KAYIT = "portlight.v1";
+        float kayitT, sahaGorselT;
+        readonly System.Random r = new();
+
+        // ------------------------------------------------------------ renk havuzları (çeşitlilik)
+        static readonly string[] GemiGovde = { "petrol", "lacivert", "terra", "komur", "adacayi", "beyaz" };
+        static readonly string[] GemiSerit = { "terra", "okra", "beyaz", "gul", "petrol" };
+        static readonly string[] Kont = { "terra", "petrol", "beyaz", "okra", "lacivert", "adacayi", "gul" };
+        static readonly string[] AracRenk = { "terra", "beyaz", "okra", "lacivert", "petrol", "adacayi", "gul", "komur" };
+        static readonly string[] Yelek = { "okra", "terra", "adacayi", "gul" };
+        static readonly string[] Baret = { "beyaz", "okra", "terra", "petrol" };
+        static readonly string[] Ten = { "ten1", "ten2", "ten3", "ten4" };
+        string Sec(string[] a) => a[r.Next(a.Length)];
+
+        void Awake()
+        {
+            Ornek = this;
+            Veri = Yukle();
+            Sim = new LimanSim(Veri);
+            Sim.GemiGeldi += GemiGeldi;
+            Sim.GemiAyrildi += () => aktifGemi?.Ayril();
+            Application.targetFrameRate = 60;
+        }
+
+        void Start()
+        {
+            CevrimdisiUygula();
+            for (int i = 0; i < 10; i++) IsciUret(true);
+            for (int i = 0; i < 4; i++) SehirAraci(true);
+            TekneUret("Yelkenli", new Vector3(6, -0.4f, 13), 4.5f); TekneUret("Yelkenli", new Vector3(-3, -0.4f, 17), 6f); TekneUret("Balikci", new Vector3(-10, -0.42f, 6), 3.5f);
+            vincDurum = new VincDurum[vincArabalari.Length];
+            VincleriGuncelle();
+        }
+
+        void Update()
+        {
+            float dt = Time.deltaTime;
+            Sim.Adim(dt);
+            GemiGuncelle(dt); VincGuncelle(dt); TasimaGuncelle(dt); SehirGuncelle(dt); IsciGuncelle(dt); TekneGuncelle(dt);
+            sahaGorselT -= dt; if (sahaGorselT <= 0) { sahaGorselT = 0.2f; SahaGorsel(); }
+            kayitT += dt; if (kayitT > 5) { kayitT = 0; Kaydet(); }
+        }
+        void OnApplicationPause(bool p) { if (p) Kaydet(); }
+        void OnApplicationQuit() => Kaydet();
+
+        // ------------------------------------------------------------ oyuncu eylemleri (arayüz çağırır)
+        public double KasaTopla() { var k = Sim.KasaTopla(); if (k > 0) arayuz?.Yazi($"+${Ekonomi.Sayi(k)}", new Color(0.25f, 0.55f, 0.4f)); return k; }
+        public bool Yukselt(Birim b) { var ok = Sim.Yukselt(b); if (ok) { VincleriGuncelle(); Kaydet(); } return ok; }
+        public Birim Darbogaz => Ekonomi.Darbogaz(Veri, Sim.SahaDoluluk);
+
+        // ------------------------------------------------------------ kayıt + çevrimdışı
+        LimanVerisi Yukle()
+        {
+            var j = PlayerPrefs.GetString(KAYIT, ""); if (string.IsNullOrEmpty(j)) return new LimanVerisi { para = 0, sonKayitUnix = Simdi() };
+            try { return JsonUtility.FromJson<LimanVerisi>(j); } catch { return new LimanVerisi { sonKayitUnix = Simdi() }; }
+        }
+        public void Kaydet() { Veri.sonKayitUnix = Simdi(); PlayerPrefs.SetString(KAYIT, JsonUtility.ToJson(Veri)); PlayerPrefs.Save(); }
+        static long Simdi() => DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        void CevrimdisiUygula()
+        {
+            var sn = Simdi() - Veri.sonKayitUnix; if (sn < 60 || Veri.sonKayitUnix == 0) return;
+            var k = Ekonomi.CevrimdisiKazanc(Veri, sn); if (k < 1) return;
+            Veri.kasa += k; Veri.toplam += k; arayuz?.CevrimdisiGoster(k, sn);
+        }
+        public void Sifirla() { PlayerPrefs.DeleteKey(KAYIT); Veri.para = Veri.kasa = Veri.toplam = 0; Veri.rihtim = Veri.vinc = Veri.saha = Veri.tasima = 1; VincleriGuncelle(); }
+
+        // ------------------------------------------------------------ GEMİLER
+        class Gemi
+        {
+            public GameObject go; public List<GameObject> yuk = new(); public float x0, xHedef, z, y; public int durum; public float t; public float L;
+            public void Ayril() { durum = 2; t = 0; }
+        }
+        Gemi aktifGemi; readonly List<Gemi> ayrilan = new();
+        static readonly string[] SinifModel = { "GemiFeeder", "GemiPanamax", "GemiPostPanamax", "GemiMega" };
+        static readonly float[] SinifL = { 7.6f, 12f, 15f, 18.5f }, SinifW = { 1.9f, 2.6f, 3.1f, 3.5f }, SinifH = { 1.2f, 1.5f, 1.7f, 1.9f };
+        public float GemiZ => aktifGemi?.z ?? 3.2f;
+
+        void GemiGeldi(int sinif)
+        {
+            // çeşitlilik: açılmış sınıflardan biri (çoğunlukla en büyüğü), rastgele gövde ve bant rengi
+            int s = sinif > 0 && r.NextDouble() < 0.3 ? r.Next(0, sinif) : sinif;
+            var renk = new Dictionary<string, string> { ["govde"] = Sec(GemiGovde), ["serit"] = Sec(GemiSerit) };
+            if (renk["govde"] == renk["serit"]) renk["serit"] = "beyaz";
+            float z = 0.45f + SinifW[s] / 2f, y = -0.6f, xHedef = 0.6f;
+            var go = katalog.Uret(SinifModel[s], dinamik, new Vector3(-40, y, 12), 0, renk);
+            var g = new Gemi { go = go, x0 = -40, xHedef = xHedef, z = z, y = y, durum = 0, L = SinifL[s] };
+            // güverte yükü: sınıfa göre sıra/en/kat
+            float guverte = SinifH[s] + 0.02f; int en = Mathf.FloorToInt((SinifW[s] - 0.3f) / 0.52f); int kat = s == 0 ? 2 : 3;
+            float xBas = -SinifL[s] / 2 + (s == 3 ? 2.2f : 2.4f), xSon = SinifL[s] / 2 - 1.7f;
+            for (float x = xBas; x <= xSon; x += 1.27f)
+            {
+                if (s == 3 && Mathf.Abs(x - SinifL[s] * 0.12f) < 1.0f) continue; // mega gemide köprüüstü ortada
+                for (int e = 0; e < en; e++)
+                {
+                    int k2 = kat - ((e + Mathf.RoundToInt(x)) % 3 == 0 ? 1 : 0);
+                    for (int k = 0; k < k2; k++)
+                    {
+                        var c = katalog.Uret(KonteynerTipi(), go.transform, new Vector3(x, guverte + k * 0.52f, -(en - 1) * 0.26f + e * 0.52f), 0, new Dictionary<string, string> { ["govde"] = Sec(Kont) });
+                        g.yuk.Add(c);
+                    }
+                }
+            }
+            g.yuk.Sort((a, b) => b.transform.localPosition.y.CompareTo(a.transform.localPosition.y)); // üstten boşalt
+            aktifGemi = g;
+        }
+        string KonteynerTipi() { var x = r.NextDouble(); return x < 0.12 ? "KonteynerSogutmali" : x < 0.18 ? "KonteynerTank" : "Konteyner"; }
+
+        void GemiGuncelle(float dt)
+        {
+            var g = aktifGemi;
+            if (g != null)
+            {
+                if (g.durum == 0)
+                {
+                    // açıktan (z=12) rıhtıma: x hızlı yaklaşır, z son kısımda iner (yanaşma)
+                    g.t += dt / (float)Ekonomi.GelisSure; float t = Mathf.Clamp01(g.t), ex = 1 - Mathf.Pow(1 - t, 3), ez = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0.45f, 1f, t));
+                    g.go.transform.localPosition = new Vector3(Mathf.Lerp(g.x0, g.xHedef, ex), g.y, Mathf.Lerp(12, g.z, ez)); if (g.t >= 1) g.durum = 1;
+                }
+                if (g.durum == 1)
+                {
+                    // güvertedeki görünür yük = kalan oranı
+                    int hedef = Mathf.CeilToInt(g.yuk.Count * (float)(Sim.gemiKalan / Math.Max(1, Sim.gemiKapasite)));
+                    for (int i = 0; i < g.yuk.Count; i++) g.yuk[i].SetActive(i >= g.yuk.Count - hedef);
+                }
+                if (g.durum == 2) { ayrilan.Add(g); aktifGemi = null; }
+                Salla(g?.go, 0);
+            }
+            for (int i = ayrilan.Count - 1; i >= 0; i--)
+            {
+                // ayrılış: önce açığa çık (z → 12), sonra mendireğin ötesinden doğuya
+                var a = ayrilan[i]; a.t += dt / (float)(Ekonomi.AyrilisSure + 8); float t2 = Mathf.Clamp01(a.t);
+                float ez2 = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0f, 0.35f, t2)), ex2 = Mathf.Pow(Mathf.InverseLerp(0.2f, 1f, t2), 2);
+                a.go.transform.localPosition = new Vector3(Mathf.Lerp(a.xHedef, 50, ex2), a.y, Mathf.Lerp(a.z, 12, ez2)); Salla(a.go, i + 1);
+                if (a.t >= 1) { Destroy(a.go); ayrilan.RemoveAt(i); }
+            }
+        }
+        void Salla(GameObject go, int faz) { if (!go) return; var p = go.transform.localPosition; go.transform.localPosition = new Vector3(p.x, -0.6f + Mathf.Sin(Time.time * 0.8f + faz) * 0.02f, p.z); }
+
+        // ------------------------------------------------------------ VİNÇLER (araba: gemi ↔ rıhtım; konteyner taşır)
+        class VincDurum { public int faz; public float t; public GameObject yuk; public float zGemi; }
+        VincDurum[] vincDurum;
+        const float ArabaZRihtim = -0.4f, VincZ = -1.2f, ArabaY = 0;
+
+        void VincleriGuncelle()
+        {
+            int n = Ekonomi.VincSayisi(Veri.vinc);
+            for (int i = 0; i < vincler.Length; i++) if (vincler[i]) vincler[i].SetActive(i < n);
+        }
+        void VincGuncelle(float dt)
+        {
+            if (vincDurum == null) return;
+            int aktif = Ekonomi.VincSayisi(Veri.vinc);
+            float hiz = (float)Ekonomi.VincHiz(Veri.vinc) / aktif;               // vinç başına konteyner/sn
+            float dongu = Mathf.Clamp(1f / Mathf.Max(0.01f, hiz), 1.6f, 4.2f);   // görsel döngü süresi
+            for (int i = 0; i < vincArabalari.Length && i < aktif; i++)
+            {
+                var a = vincArabalari[i]; var d = vincDurum[i] ??= new VincDurum(); if (!a) continue;
+                var lp = a.localPosition;
+                bool calis = Sim.Bosaltiyor || d.faz != 0;
+                if (!calis) { lp.z = Mathf.Lerp(lp.z, 1.5f, dt * 2); a.localPosition = lp; continue; }
+                d.t += dt / (dongu / 4f);
+                switch (d.faz)
+                {
+                    case 0: // gemiye git
+                        if (d.zGemi == 0) d.zGemi = GemiZ - VincZ + (float)(r.NextDouble() - 0.5) * 0.9f;
+                        lp.z = Mathf.SmoothStep(ArabaZRihtim, d.zGemi, Mathf.Clamp01(d.t));
+                        if (d.t >= 1) { d.faz = 1; d.t = 0; d.yuk = katalog.Uret(KonteynerTipi(), a, new Vector3(0, -2.33f - 0.52f, 0), 0, new Dictionary<string, string> { ["govde"] = Sec(Kont) }); }
+                        break;
+                    case 1: // kaldır (kısa bekleme)
+                        if (d.t >= 1) { d.faz = 2; d.t = 0; }
+                        break;
+                    case 2: // rıhtıma taşı
+                        lp.z = Mathf.SmoothStep(d.zGemi, ArabaZRihtim, Mathf.Clamp01(d.t));
+                        if (d.t >= 1) { d.faz = 3; d.t = 0; }
+                        break;
+                    case 3: // bırak: konteyner sahaya kayar ve kaybolur (saha görseli dolar)
+                        if (d.yuk) { var y = d.yuk; d.yuk = null; y.transform.SetParent(dinamik, true); StartCoroutine(SahayaKay(y)); }
+                        if (d.t >= 1) { d.faz = 0; d.t = 0; d.zGemi = 0; }
+                        break;
+                }
+                a.localPosition = lp;
+            }
+        }
+        System.Collections.IEnumerator SahayaKay(GameObject y)
+        {
+            var bas = y.transform.position; var hedef = new Vector3(bas.x + (float)(r.NextDouble() - 0.5) * 2, 0, -4.2f); float t = 0;
+            while (t < 1) { t += Time.deltaTime / 1.1f; var e = t * t * (3 - 2 * t); y.transform.position = Vector3.Lerp(bas, hedef, e) + Vector3.up * Mathf.Sin(t * Mathf.PI) * 0.4f * (1 - t); y.transform.localScale = Vector3.one * (1 - Mathf.Clamp01((t - 0.75f) / 0.25f)); yield return null; }
+            Destroy(y);
+        }
+
+        // ------------------------------------------------------------ SAHA (istif görselleri doluluğu yansıtır)
+        void SahaGorsel()
+        {
+            int n = sahaKonteynerleri.Count; if (n == 0) return;
+            // tabanda her zaman bir miktar istif kalır (boş saha ölü görünür); üst katlar gerçek doluluğu izler
+            int hedef = Mathf.RoundToInt((0.3f + 0.7f * (float)Sim.SahaDoluluk) * n);
+            for (int i = 0; i < n; i++) { var c = sahaKonteynerleri[i]; if (!c) continue; bool ac = i < hedef; if (c.activeSelf != ac) c.SetActive(ac); }
+        }
+
+        // ------------------------------------------------------------ LİMAN TAŞIMASI (tırlar)
+        class Arac { public GameObject go; public float x, hedefX, hiz, bekle; public int durum; public float z; public bool dolu; public string tip; public float yon = 1; }
+        readonly List<Arac> tasiyicilar = new(); float tasimaT;
+        const float YolZ = -2.55f;
+
+        void TasimaGuncelle(float dt)
+        {
+            double hiz = Ekonomi.TasimaHiz(Veri.tasima);
+            tasimaT -= dt;
+            if (tasimaT <= 0 && Sim.saha > 0.5 && tasiyicilar.Count < 2 + Veri.tasima / 4)
+            {
+                tasimaT = (float)(1.0 / Math.Min(hiz, 0.7)) * (0.7f + (float)r.NextDouble() * 0.6f);
+                string tip = Veri.tasima >= 3 && r.NextDouble() < 0.4 ? "TirCift" : "Tir";
+                var go = katalog.Uret(tip, dinamik, new Vector3(-17, 0, YolZ), 0, new Dictionary<string, string> { ["govde"] = Sec(AracRenk) });
+                tasiyicilar.Add(new Arac { go = go, x = -17, hedefX = -7.5f + (float)r.NextDouble() * 14, hiz = 3.2f, z = YolZ, tip = tip });
+            }
+            for (int i = tasiyicilar.Count - 1; i >= 0; i--)
+            {
+                var a = tasiyicilar[i];
+                if (a.durum == 0) { a.x = Mathf.MoveTowards(a.x, a.hedefX, a.hiz * dt * Mathf.Clamp01(Mathf.Abs(a.hedefX - a.x) * 0.8f + 0.15f)); if (Mathf.Abs(a.x - a.hedefX) < 0.02f) { a.durum = 1; a.bekle = 0.9f; } }
+                else if (a.durum == 1) { a.bekle -= dt; if (a.bekle <= 0) { Yukle(a); a.durum = 2; } }
+                else { a.hiz = Mathf.Min(4.5f, a.hiz + dt * 2); a.x += a.hiz * dt; if (a.x > 19) { Destroy(a.go); tasiyicilar.RemoveAt(i); continue; } }
+                a.go.transform.localPosition = new Vector3(a.x, 0, a.z);
+            }
+        }
+        void Yukle(Arac a)
+        {
+            var konum = a.tip == "TirCift" ? new[] { 0.45f, -1.25f } : new[] { -0.3f };
+            foreach (var x in konum) { var c = katalog.Uret(KonteynerTipi(), a.go.transform, new Vector3(x, 0.2f, 0), 0, new Dictionary<string, string> { ["govde"] = Sec(Kont) }); StartCoroutine(Belir(c.transform)); }
+            arayuz?.UcanPara(a.go.transform.position + Vector3.up);
+        }
+        System.Collections.IEnumerator Belir(Transform t) { float s = 0; while (s < 1) { s += Time.deltaTime * 4; t.localScale = Vector3.one * Mathf.SmoothStep(0, 1, s) * (1 + Mathf.Sin(s * Mathf.PI) * 0.12f); yield return null; } t.localScale = Vector3.one; }
+
+        // ------------------------------------------------------------ ŞEHİR TRAFİĞİ (arka yol: otomobil, kamyonet, açık kasa kamyon)
+        readonly List<Arac> sehir = new(); float sehirT;
+        static readonly string[] SehirTip = { "ArabaSedan", "ArabaHatch", "ArabaSUV", "ArabaSedan", "Kamyonet", "Kamyon", "ArabaHatch" };
+        void SehirAraci(bool rastgeleKonum = false)
+        {
+            bool dogu = r.NextDouble() < 0.5; string tip = SehirTip[r.Next(SehirTip.Length)];
+            float z = dogu ? -15.25f : -15.85f, x = rastgeleKonum ? (float)(r.NextDouble() * 34 - 17) : (dogu ? -20 : 20);
+            var go = katalog.Uret(tip, dinamik, new Vector3(x, 0, z), dogu ? 0 : 180, new Dictionary<string, string> { ["govde"] = Sec(AracRenk) });
+            sehir.Add(new Arac { go = go, x = x, z = z, hiz = 2.4f + (float)r.NextDouble() * 1.6f, yon = dogu ? 1 : -1, tip = tip });
+        }
+        void SehirGuncelle(float dt)
+        {
+            sehirT -= dt; if (sehirT <= 0) { sehirT = 1.4f + (float)r.NextDouble() * 2.2f; SehirAraci(); }
+            for (int i = sehir.Count - 1; i >= 0; i--)
+            {
+                var a = sehir[i]; a.x += a.hiz * a.yon * dt; a.go.transform.localPosition = new Vector3(a.x, 0, a.z);
+                if (Mathf.Abs(a.x) > 21) { Destroy(a.go); sehir.RemoveAt(i); }
+            }
+        }
+
+        // ------------------------------------------------------------ İŞÇİLER (rıhtım ve saha şeritlerinde yürür)
+        class Isci { public Transform t, bL, bR; public Vector3 hedef; public float hiz, bekle, faz; }
+        readonly List<Isci> isciler = new();
+        static readonly Vector2[] Bolge = { new(-9.5f, -0.5f), new(9.5f, -0.5f), new(-9.5f, -1.9f), new(9.5f, -1.9f), new(-9, -6.5f), new(9, -6.5f), new(-6.1f, -3.5f), new(3.1f, -9.5f) };
+        Vector3 IsciHedef() { var a = Bolge[r.Next(Bolge.Length)]; var b = Bolge[r.Next(Bolge.Length)]; var t = (float)r.NextDouble(); return new Vector3(Mathf.Lerp(a.x, b.x, t), 0, Mathf.Lerp(a.y, b.y, t)); }
+        void IsciUret(bool rastgele)
+        {
+            var renk = new Dictionary<string, string> { ["govde"] = Sec(Yelek), ["baret"] = Sec(Baret), ["ten"] = Sec(Ten) };
+            var go = katalog.Uret("Isci", dinamik, IsciHedef(), 0, renk, 0.95f + (float)r.NextDouble() * 0.12f);
+            isciler.Add(new Isci { t = go.transform, bL = go.transform.Find("BacakL"), bR = go.transform.Find("BacakR"), hedef = IsciHedef(), hiz = 0.55f + (float)r.NextDouble() * 0.25f, faz = (float)r.NextDouble() * 6 });
+        }
+        void IsciGuncelle(float dt)
+        {
+            foreach (var w in isciler)
+            {
+                if (w.bekle > 0) { w.bekle -= dt; Bacak(w, 0); continue; }
+                var p = w.t.localPosition; var d = w.hedef - p; d.y = 0;
+                if (d.magnitude < 0.05f) { w.hedef = IsciHedef(); w.bekle = r.NextDouble() < 0.4 ? 1 + (float)r.NextDouble() * 3 : 0; continue; }
+                var adim = d.normalized * w.hiz * dt; w.t.localPosition = p + adim;
+                w.t.localRotation = Quaternion.Slerp(w.t.localRotation, Quaternion.Euler(0, -Mathf.Atan2(d.z, d.x) * Mathf.Rad2Deg, 0), dt * 8);   // model +X'e bakar
+                w.faz += dt * w.hiz * 11; Bacak(w, Mathf.Sin(w.faz) * 28);
+            }
+        }
+        static void Bacak(Isci w, float aci) { if (w.bL) w.bL.localRotation = Quaternion.Euler(0, 0, aci); if (w.bR) w.bR.localRotation = Quaternion.Euler(0, 0, -aci); }
+
+        // ------------------------------------------------------------ TEKNELER (limanın dışında yavaşça dolaşır)
+        class Tekne { public Transform t; public Vector3 merkez; public float r, aci, hiz; }
+        readonly List<Tekne> tekneler = new();
+        void TekneUret(string ad, Vector3 merkez, float yaricap)
+        {
+            var go = katalog.Uret(ad, dinamik, merkez, 0, ad == "Balikci" ? new Dictionary<string, string> { ["govde"] = Sec(GemiGovde) } : null);
+            tekneler.Add(new Tekne { t = go.transform, merkez = merkez, r = yaricap, aci = (float)r.NextDouble() * 6, hiz = 0.05f + (float)r.NextDouble() * 0.04f });
+        }
+        void TekneGuncelle(float dt)
+        {
+            foreach (var k in tekneler)
+            {
+                k.aci += k.hiz * dt; var p = k.merkez + new Vector3(Mathf.Cos(k.aci) * k.r, Mathf.Sin(Time.time + k.aci) * 0.02f, Mathf.Sin(k.aci) * k.r * 0.6f);
+                var ileri = new Vector3(-Mathf.Sin(k.aci), 0, Mathf.Cos(k.aci) * 0.6f);
+                k.t.localPosition = p; k.t.localRotation = Quaternion.Euler(0, -Mathf.Atan2(ileri.z, ileri.x) * Mathf.Rad2Deg, Mathf.Sin(Time.time * 0.9f + k.aci) * 3);
+            }
+        }
+
+        // ------------------------------------------------------------ test/geliştirme kancaları (Unity CLI script eval)
+        public void Hizlandir(float sn) { for (float t = 0; t < sn; t += 0.05f) Sim.Adim(0.05); }
+        public void ParaVer(double n) => Veri.para += n;
+    }
+}
