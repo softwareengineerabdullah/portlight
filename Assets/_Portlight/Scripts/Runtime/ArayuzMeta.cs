@@ -208,11 +208,24 @@ namespace Portlight
             Metin(s, "Sv", $"{Dil.T("sv.kisa", m.Seviye)} / {MetaServisi.FranchiseSv}", 30, Gri, TextAnchor.UpperLeft, new Vector2(32, -88), new Vector2(400, 44));
             Cubuk(s, 32, 1000, -150, Mathf.Clamp01((m.Seviye - 1 + (float)m.SeviyeIlerleme) / (MetaServisi.FranchiseSv - 1)), m.FranchiseAcik ? Altin : Terra);
             Metin(s, "Not", m.FranchiseAcik ? Dil.T("fr.kazanc", m.YildizKazanc()) : Dil.T("fr.kapali", MetaServisi.FranchiseSv), 30, m.FranchiseAcik ? Komur : Gri, TextAnchor.UpperLeft, new Vector2(32, -180), new Vector2(1000, 44), m.FranchiseAcik);
-            if (m.FranchiseAcik)
+            // liman haritası: 6 şehir (açık, sıradaki koşulu, kilitli) + soluk "Yakında" durakları
+            Baslik(ref y, Dil.T("harita"));
+            for (int k = 0; k < MetaServisi.Sehirler.Length; k++)
             {
-                var b = Satir(ref y, 130); int sonraki = m.SonrakiSehir; bool ikili = sonraki != d.sehir;
-                FranchiseDugme(b, sonraki, ikili ? new Vector2(0, 0) : new Vector2(0, 0), ikili ? new Vector2(0.5f, 1) : new Vector2(1, 1), "fr.sat");
-                if (ikili) FranchiseDugme(b, d.sehir, new Vector2(0.5f, 0), new Vector2(1, 1), "fr.tekrar");
+                var sh = MetaServisi.Sehirler[k]; var r = Satir(ref y, 156);
+                bool burada = k == d.sehir, acik = k <= d.acikSehir, siradaki = k == d.acikSehir + 1;
+                Metin(r, "Ad", $"{k + 1}.  {Dil.T(sh.anahtar)}", 34, acik || siradaki ? Komur : Gri, TextAnchor.UpperLeft, new Vector2(32, -16), new Vector2(640, 46), true);
+                Metin(r, "M", Dil.T("sehir.m." + k), 25, Gri, TextAnchor.UpperLeft, new Vector2(32, -66), new Vector2(660, 38));
+                string durum = burada ? Dil.T("harita.burada") : acik ? Dil.T("harita.acik") : siradaki ? Dil.T("harita.sart", sh.yildizSart, Ekonomi.Sayi(m.Lisans(k))) : Dil.T("harita.kilit");
+                Metin(r, "D", durum, 25, burada ? Yesil : siradaki && m.SehirAcilabilir(k) ? Altin : Gri, TextAnchor.UpperLeft, new Vector2(32, -106), new Vector2(660, 38), burada);
+                if (m.FranchiseAcik && m.SehirAcilabilir(k))
+                    FranchiseDugme(r, k, new Vector2(0.62f, 0.2f), new Vector2(0.98f, 0.8f), burada ? "fr.tekrar" : k > d.acikSehir ? "harita.ac" : "harita.git");
+            }
+            foreach (var ys in MetaServisi.YakindaSehirler)
+            {
+                var r = Satir(ref y, 96); r.GetComponent<Image>().color = new Color(1, 1, 1, 0.35f);
+                Metin(r, "Ad", Dil.T(ys), 30, Pasif, TextAnchor.MiddleLeft, new Vector2(32, -20), new Vector2(600, 50), true);
+                Metin(r, "Y", Dil.T("harita.yakinda"), 26, Pasif, TextAnchor.MiddleRight, new Vector2(-32, -20), new Vector2(300, 50), false, true);
             }
             var st = Satir(ref y, 90);
             Metin(st, "Y", Dil.T("yildiz.durum", d.yildiz, MetaServisi.YildizCarpan(d.yildizToplam).ToString("0.00")), 32, Komur, TextAnchor.MiddleLeft, new Vector2(32, -18), new Vector2(1000, 54), true);

@@ -30,7 +30,7 @@ namespace Portlight
         /// Taşıma hızı (konteyner/sn).
         public static double TasimaHiz(int sv) => 0.3 * (1 + 0.18 * (sv - 1)) * Kilometre(sv);
         /// Konteyner başına gelir: rıhtım/gemi sınıfıyla büyür; saha seviyesi katma değerli hizmet bonusu verir (+%8/sv).
-        public static double KonteynerDeger(LimanVerisi v) => 2.5 * Math.Pow(1.12, v.rihtim - 1) * (1 + 0.35 * GemiSinifi(v.rihtim)) * SahaBonus(v.saha) * v.c.deger * v.c.sehirDeger * v.c.gecici;
+        public static double KonteynerDeger(LimanVerisi v) => 2.5 * Math.Pow(1.12, v.rihtim - 1) * (1 + 0.35 * GemiSinifi(v.rihtim)) * SahaBonus(v.saha) * v.c.deger * v.c.sehirDeger * v.c.gecici * v.c.gece;
         public static double SahaBonus(int sahaSv) => 1 + 0.08 * (sahaSv - 1);
         public const double GelisSure = 6, AyrilisSure = 4;   // görsel yanaşma/ayrılma süreleri (sn)
         public const double CevrimdisiOran = 0.6, CevrimdisiSaat = 4;
@@ -47,7 +47,10 @@ namespace Portlight
         public static readonly int[] IskeleEsik = { 0, 0, 10, 25, 45, 70 };
         public const double IskeleCarpan = 20, IskeleEtki = 0.5;
         /// Gemi arzı çarpanı: her ek iskele +%60 (trafik yoğunlaşınca kıyıdaki her yer tam dolmaz).
-        public static double IskeleArz(LimanVerisi v) => 1 + IskeleEtki * (Iskele(v) - 1);
+        public static double IskeleArz(LimanVerisi v) => 1 + IskeleEtki * (Iskele(v) - 1) + (Sehir(v).aktarma ? 0.25 * Iskele(v) : 0);
+        public static SehirTanim Sehir(LimanVerisi v) => MetaServisi.Sehirler[Math.Min(v.meta?.sehir ?? 0, MetaServisi.Sehirler.Length - 1)];
+        /// Kanal Şehri gelgiti: gemi sıklığı 10 dk'lık dalgada ×0,6-×1,4.
+        public static double Gelgit(LimanVerisi v, double zaman) => Sehir(v).gelgit ? 1 + 0.4 * Math.Sin(zaman * 2 * Math.PI / 600) : 1;
         public static int Iskele(LimanVerisi v) => Math.Max(1, v.iskele);
         public static int MaxIskele(int sehir) => Math.Min(5, 3 + sehir);
         public static int MaxIskele(LimanVerisi v) => MaxIskele(v.meta?.sehir ?? 0);
@@ -148,7 +151,8 @@ namespace Portlight
         public int kuyruk;   // açıkta bekleyen gemi sayısı (en fazla 2)
         // olay etkileri (OlayYoneticisi ve mini etkileşimler ayarlar)
         public double vincCarpan = 1, gelisCarpan = 1;   // gelisCarpan < 1: sis ya da gecikme (gemiler seyrek gelir)
-        public double tasimaCarpan = 1, buzCarpan = 1;   // gümrük denetimi, buzlanma
+        public double tasimaCarpan = 1, buzCarpan = 1;   // gümrük denetimi; buzlanma ve tehlikeli kargo (vinç)
+        public double zaman;   // simülasyon saati (gelgit)
         public bool siradakiVip, siradakiSogutmali;
         public const double VipEkCarpan = 2, SogutmaliEkCarpan = 1, SogutmaliLimit = 60;
         public struct GemiOzet { public bool vip, sogutmali, zamaninda; public double bonus; }
@@ -172,8 +176,8 @@ namespace Portlight
         {
             YerleriEsitle();
             // gemi gelişleri boşaltmadan bağımsız: açıkta sıraya girer
-            gemiSayac += dt;
-            if (gemiSayac >= Ekonomi.GemiAralikV(v) / gelisCarpan) { gemiSayac = 0; kuyruk = Math.Min(2, kuyruk + 1); }
+            zaman += dt; gemiSayac += dt;
+            if (gemiSayac >= Ekonomi.GemiAralikV(v) / (gelisCarpan * Ekonomi.Gelgit(v, zaman))) { gemiSayac = 0; kuyruk = Math.Min(2, kuyruk + 1); }
             for (int i = 0; i < yerler.Count; i++)
             {
                 var y = yerler[i];

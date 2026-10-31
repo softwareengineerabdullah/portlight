@@ -41,7 +41,10 @@ for (int gun = 0; gun < gunSayi; gun++)
             if (sim.asama == LimanSim.GemiAsama.Yanasik && sim.yanasmaSure < dt * 1.5) { var p = v.c.otoKaldirma ? 0.7 : 0.5; if (r.NextDouble() < p) { sim.kaldirmaBonus = 1.2; meta.Say(Sayac.Kaldirma, 1); } }
             kasaT += dt; if (kasaT >= 20) { kasaT = 0; if (sim.KasaTopla() > 0) meta.Say(Sayac.KasaTopla, 1); }
             // satın alma: en iyi gelir artışı / maliyet oranlı yükseltme (darboğaz önce)
-            for (int k = 0; k < 5; k++)
+            // lisans için biriktir: franchise açık, bir sonraki şehrin ★ şartı tutuyor ama para yetmiyor
+            int yeni = v.meta.acikSehir + 1;
+            bool biriktir = meta.FranchiseAcik && !franchiseYok && yeni < MetaServisi.Sehirler.Length && meta.YildizYeter(yeni) && v.para < meta.Lisans(yeni);
+            for (int k = 0; k < 5 && !biriktir; k++)
             {
                 Birim? en = null; double enOran = 0;
                 foreach (Birim b in Enum.GetValues(typeof(Birim)))
@@ -78,7 +81,7 @@ for (int gun = 0; gun < gunSayi; gun++)
         if (meta.FranchiseAcik && !franchiseYok)
         {
             int y = meta.YildizKazanc(); int hedef = meta.SonrakiSehir;
-            meta.Franchise(hedef); Not($"FRANCHISE +{y}★ → şehir {hedef + 1} (★ toplam {v.meta.yildizToplam}, çarpan ×{MetaServisi.YildizCarpan(v.meta.yildizToplam):0.00})");
+            var lis = meta.Lisans(hedef); meta.Franchise(hedef); Not($"FRANCHISE +{y}★ → şehir {hedef + 1} (lisans {Ekonomi.Sayi(lis)}) (★ toplam {v.meta.yildizToplam}, çarpan ×{MetaServisi.YildizCarpan(v.meta.yildizToplam):0.00})");
             bool aldi = true; while (aldi) { aldi = false; Dal? enD = null; int enC = int.MaxValue; foreach (Dal d in Enum.GetValues(typeof(Dal))) { if (meta.AgacKademe(d) >= MetaServisi.AgacMax[(int)d]) continue; int c = MetaServisi.AgacMaliyet(d, meta.AgacKademe(d)); if (c < enC) { enC = c; enD = d; } } if (enD != null && meta.AgacAl(enD.Value)) aldi = true; }
             sonSv = 1;
         }

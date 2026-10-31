@@ -159,13 +159,13 @@ namespace Portlight
                     string on = t switch
                     {
                         OlayYoneticisi.Tur.Vip => "vip", OlayYoneticisi.Tur.Sogutmali => "sog", OlayYoneticisi.Tur.Sis => "sis", OlayYoneticisi.Tur.Gecikme => "gec",
-                        OlayYoneticisi.Tur.Gumruk => "gum", OlayYoneticisi.Tur.Acele => "acele", OlayYoneticisi.Tur.Buz => "buz", _ => "fir"
+                        OlayYoneticisi.Tur.Gumruk => "gum", OlayYoneticisi.Tur.Acele => "acele", OlayYoneticisi.Tur.Buz => "buz", OlayYoneticisi.Tur.Tehlikeli => "teh", _ => "fir"
                     };
                     olayBaslik.text = Dil.T(on + ".baslik");
                     olayMetin.text = t switch
                     {
                         OlayYoneticisi.Tur.Sis => Dil.T("sis.metin", Ekonomi.Sayi(o.FenerMaliyet)),
-                        OlayYoneticisi.Tur.Gecikme or OlayYoneticisi.Tur.Gumruk or OlayYoneticisi.Tur.Buz => Dil.T(on + ".metin", Ekonomi.Sayi(o.CozumMaliyet(t))),
+                        OlayYoneticisi.Tur.Gecikme or OlayYoneticisi.Tur.Gumruk or OlayYoneticisi.Tur.Buz or OlayYoneticisi.Tur.Tehlikeli => Dil.T(on + ".metin", Ekonomi.Sayi(o.CozumMaliyet(t))),
                         OlayYoneticisi.Tur.Acele => Dil.T("acele.metin", o.AceleOnizleme.ToString("0")),
                         _ => Dil.T(on + ".metin", o.SogutmaliLimit)
                     };
@@ -184,7 +184,7 @@ namespace Portlight
             string dur = o.AceleKalan > 0 ? Dil.T("dur.acele", o.AceleSayac.ToString("0"), o.AceleHedef.ToString("0"), o.AceleKalan.ToString("0"))
                 : o.FirtinaKalan > 0 ? Dil.T("dur.fir", o.FirtinaKalan.ToString("0")) : o.BuzKalan > 0 ? Dil.T("dur.buz", o.BuzKalan.ToString("0"))
                 : o.GecikmeKalan > 0 ? Dil.T("dur.gec", o.GecikmeKalan.ToString("0")) : o.SisKalan > 0 ? Dil.T("dur.sis", o.SisKalan.ToString("0"))
-                : o.GumrukKalan > 0 ? Dil.T("dur.gum", o.GumrukKalan.ToString("0")) : null;
+                : o.GumrukKalan > 0 ? Dil.T("dur.gum", o.GumrukKalan.ToString("0")) : o.TehlikeliKalan > 0 ? Dil.T("dur.teh", o.TehlikeliKalan.ToString("0")) : null;
             bool durGoster = dur != null && t == OlayYoneticisi.Tur.Yok;
             if (durumKutu.gameObject.activeSelf != durGoster) durumKutu.gameObject.SetActive(durGoster);
             if (durGoster) { durumYazi.text = dur; durumKutu.GetComponent<Image>().color = o.AceleKalan > 0 ? Altin : o.BuzKalan > 0 ? Buz : Komur; }

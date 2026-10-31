@@ -103,7 +103,7 @@ public class EkonomiTestleri
     }
     [Test] public void FranchiseIskeleSifirlar()
     {
-        var v = new LimanVerisi(); var m = new MetaServisi(v); v.iskele = 3; v.rihtim = 1 + (int)MetaServisi.FranchiseXp[0];
+        var v = new LimanVerisi { para = 1e15 }; var m = new MetaServisi(v); v.iskele = 3; v.rihtim = 1 + (int)MetaServisi.FranchiseXp[0];
         Assert.IsTrue(m.Franchise(1)); Assert.AreEqual(1, v.iskele);
     }
     [Test] public void GecikmeBekleyinceGemilerSeyrek()
@@ -133,4 +133,14 @@ public class EkonomiTestleri
         for (int i = 0; i < 20 * 70 && o.AceleKalan > 0; i++) { s.Adim(0.05); o.Adim(0.05); }
         Assert.IsNotNull(son); Assert.IsTrue(son.StartsWith("acele."));
     }
+    [Test] public void YeniSehirLisansVeYildizIster()
+    {
+        var v = new LimanVerisi(); var m = new MetaServisi(v); v.rihtim = 1 + (int)MetaServisi.FranchiseXp[0];
+        v.para = 0; Assert.IsFalse(m.Franchise(1), "lisans parası yokken yeni şehir açılmaz");
+        Assert.IsTrue(m.Franchise(0), "aynı şehri yeniden oynamak ücretsiz");
+        v.rihtim = 1 + (int)MetaServisi.FranchiseXp[0]; v.para = m.Lisans(1); Assert.IsTrue(m.Franchise(1)); Assert.AreEqual(1, v.meta.acikSehir);
+        v.rihtim = 1 + (int)MetaServisi.FranchiseXp[1]; v.para = 1e30; Assert.IsFalse(m.Franchise(2), "şehir 3 için ★ yetmez");
+        v.meta.yildizToplam = 100; Assert.IsTrue(m.SehirAcilabilir(2)); Assert.IsFalse(m.SehirAcilabilir(3), "şehirler sırayla açılır");
+    }
+    [Test] public void GelgitDalgasi() { var v = new LimanVerisi(); v.meta.sehir = 4; Assert.AreEqual(1.4, Ekonomi.Gelgit(v, 150), 1e-9); Assert.AreEqual(0.6, Ekonomi.Gelgit(v, 450), 1e-9); v.meta.sehir = 0; Assert.AreEqual(1, Ekonomi.Gelgit(v, 150)); }
 }

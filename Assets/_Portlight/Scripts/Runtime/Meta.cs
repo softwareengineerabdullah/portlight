@@ -12,7 +12,12 @@ namespace Portlight
     public enum Sayac { Konteyner = 0, Yukseltme = 1, KasaTopla = 2, Kaldirma = 3, Vip = 4, Sogutmali = 5, Kazanc = 6, Franchise = 7 }
 
     public class KaptanTanim { public int id; public string ad; public Nadirlik nadir; public Rol rol; public Bonus bonus; }
-    public class SehirTanim { public string anahtar; public double deger, maliyet, sogutmaliAgirlik, firtinaAgirlik, sisAgirlik, buzAgirlik; }
+    public class SehirTanim
+    {
+        public string anahtar; public double deger, maliyet, sogutmaliAgirlik, firtinaAgirlik, sisAgirlik, buzAgirlik, tehlikeliAgirlik, gumrukAgirlik = 1;
+        public int yildizSart, lisansSv;   // açma: ömür boyu ★ ve lisans (bulunulan şehrin rıhtım maliyet eğrisinde bu seviyenin bedeli)
+        public bool gece, gelgit, aktarma;   // Çöl: gece vardiyası, Kanal: gelgit, Teras: aktarma
+    }
     public class Sinerji { public int a, b; public double deger; public string anahtar; }
 
     /// Meta katmanından gelen hesaplanmış çarpanlar (kaydedilmez; MetaServisi.Hesapla doldurur). Varsayılanlar M1/M2 dengesidir.
@@ -23,6 +28,7 @@ namespace Portlight
         public double deger = 1, sehirDeger = 1, sehirMaliyet = 1, vip = 1, sogutmali = 1, kasa = 1, vipSans = 1;
         public double cevOran = Ekonomi.CevrimdisiOran, cevSaat = Ekonomi.CevrimdisiSaat;
         public bool otoKaldirma, otoKasa, otoVip;
+        public double gece = 1;   // Çöl Limanı gece vardiyası: geceleri konteyner değeri ×1,2 (PortlightOyun her karede ayarlar)
     }
 
     [Serializable] public class KaptanKayit { public int id, sv = 1, kopya; }
@@ -55,8 +61,18 @@ namespace Portlight
         {
             new() { anahtar = "sehir.0", deger = 1, maliyet = 1, sogutmaliAgirlik = 1, firtinaAgirlik = 1, sisAgirlik = 0 },
             // Kuzey fiyordu: değer ×60, maliyet ×60·2 (hedef süre ×2), soğutmalı kargo sık, sis var
-            new() { anahtar = "sehir.1", deger = 60, maliyet = 120, sogutmaliAgirlik = 3, firtinaAgirlik = 0.5, sisAgirlik = 1.5, buzAgirlik = 1.2 },
+            new() { anahtar = "sehir.1", deger = 60, maliyet = 120, sogutmaliAgirlik = 3, firtinaAgirlik = 0.5, sisAgirlik = 1.5, buzAgirlik = 1.2, lisansSv = 128 },
+            // Mercan Adası: tehlikeli kargo, sık fırtına
+            new() { anahtar = "sehir.2", deger = 3600, maliyet = 7200, sogutmaliAgirlik = 1, firtinaAgirlik = 2, tehlikeliAgirlik = 1.5, yildizSart = 60, lisansSv = 136 },
+            // Çöl Limanı: gece vardiyası (gece VIP ×3, değer +%20)
+            new() { anahtar = "sehir.3", deger = 216e3, maliyet = 432e3, sogutmaliAgirlik = 0.6, firtinaAgirlik = 0.4, gece = true, yildizSart = 160, lisansSv = 144 },
+            // Kanal Şehri: gelgit dalgası, sık gümrük
+            new() { anahtar = "sehir.4", deger = 13e6, maliyet = 26e6, sogutmaliAgirlik = 1, firtinaAgirlik = 0.8, sisAgirlik = 0.8, gumrukAgirlik = 2.5, gelgit = true, yildizSart = 480, lisansSv = 152 },
+            // Teras Kıyısı: aktarma (iskele başına +%25 arz)
+            new() { anahtar = "sehir.5", deger = 780e6, maliyet = 1.6e9, sogutmaliAgirlik = 1.2, firtinaAgirlik = 1, aktarma = true, yildizSart = 900, lisansSv = 160 },
         };
+        /// Haritada soluk "Yakında" durakları.
+        public static readonly string[] YakindaSehirler = { "sehir.y0", "sehir.y1", "sehir.y2", "sehir.y3" };
         public static readonly KaptanTanim[] Kaptanlar = KaptanTablosu();
         public static readonly Sinerji[] Sinerjiler =
         {
@@ -83,7 +99,7 @@ namespace Portlight
         public const int GunlukOdul = 2, GunlukBonus = 4, HaftalikOdul = 20;
         /// Şehirde 30. Liman Seviyesi için gereken XP (yükseltme sayısı). Çekirdek ekonomi logaritmik büyür (maliyet üstel),
         /// bu yüzden şehrin hedef süresi XP eşiğiyle ayarlanır; değerler DengeSim ile seçildi.
-        public static readonly double[] FranchiseXp = { 630, 720 };
+        public static readonly double[] FranchiseXp = { 630, 720, 790, 860, 930, 1000 };
         const double SvUs = 0.8;
 
         static KaptanTanim[] KaptanTablosu()
@@ -169,15 +185,20 @@ namespace Portlight
         public int YildizKazanc() => FranchiseAcik ? (int)Math.Round(10 * Math.Pow(Seviye / (double)FranchiseSv, 2) * (1 + 0.5 * M.sehir)) : 0;
         public static double YildizCarpan(int yildizToplam) => 1 + 0.08 * Math.Pow(yildizToplam, 0.85);
         public double BaslangicPara(int sehir) => 50 * Sehirler[sehir].maliyet * (1 + AgacKademe(Dal.Baslangic));
-        public int SonrakiSehir => Math.Min(Math.Max(M.acikSehir, M.sehir + 1), Sehirler.Length - 1);
+        /// Önerilen hedef: açılabiliyorsa yeni şehir, değilse açık şehirlerin en ilerisi.
+        public int SonrakiSehir => M.acikSehir + 1 < Sehirler.Length && SehirAcilabilir(M.acikSehir + 1) ? M.acikSehir + 1 : M.acikSehir;
+        /// Yeni şehrin lisansı (bulunulan şehrin parasıyla).
+        public double Lisans(int sehir) => sehir <= M.acikSehir ? 0 : Ekonomi.Maliyet(Birim.Rihtim, Sehirler[sehir].lisansSv, Sehirler[M.sehir].maliyet);
+        /// ★ şartı satıştan gelecek ★ ile birlikte sayılır.
+        public bool YildizYeter(int sehir) => M.yildizToplam + YildizKazanc() >= Sehirler[sehir].yildizSart;
+        public bool SehirAcilabilir(int sehir) => sehir >= 0 && sehir < Sehirler.Length && (sehir <= M.acikSehir || (sehir == M.acikSehir + 1 && YildizYeter(sehir) && v.para >= Lisans(sehir)));
 
-        /// Limanı sat: ★ kazan, hedef şehre taşın (açık şehirlerden biri ya da bir sonraki). Kaptanlar ve meta korunur.
+        /// Limanı sat: ★ kazan, hedef şehre taşın (açık şehirlerden biri ya da lisansı ödenen bir sonraki). Kaptanlar ve meta korunur.
         public bool Franchise(int hedefSehir)
         {
-            if (!FranchiseAcik) return false;
-            int y = YildizKazanc(), acik = Math.Max(M.acikSehir, Math.Min(M.sehir + 1, Sehirler.Length - 1));
-            if (hedefSehir < 0 || hedefSehir > acik) return false;
-            M.acikSehir = acik;
+            if (!FranchiseAcik || !SehirAcilabilir(hedefSehir)) return false;
+            int y = YildizKazanc();
+            if (hedefSehir > M.acikSehir) { v.para -= Lisans(hedefSehir); M.acikSehir = hedefSehir; }
             M.yildiz += y; M.yildizToplam += y; Say(Sayac.Franchise, 1);
             M.sehir = hedefSehir;
             v.rihtim = v.vinc = v.saha = v.tasima = 1; v.iskele = 1; v.kasa = 0; v.toplam = 0; M.sonToplam = 0; M.limanOdulSv = 1;

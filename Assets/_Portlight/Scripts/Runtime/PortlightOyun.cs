@@ -81,6 +81,7 @@ namespace Portlight
         {
             float dt = Time.deltaTime;
             long unix = Simdi(); Mon.Adim(unix, YerelGun()); Olay.havaKorumasi = Mon.HavaKorumasi(unix);
+            Veri.c.gece = Ekonomi.Sehir(Veri).gece && gun && (gun.Saat >= 20 || gun.Saat < 6) ? 1.2 : 1;
             Sim.Adim(dt); Olay.aktif = Veri.ftue >= 5; Olay.Adim(dt); Meta.Adim();
             OtoIsler(dt); admob?.Adim();
             GemiGuncelle(dt); VincGuncelle(dt); TasimaGuncelle(dt); SehirGuncelle(dt); IsciGuncelle(dt); TekneGuncelle(dt);
