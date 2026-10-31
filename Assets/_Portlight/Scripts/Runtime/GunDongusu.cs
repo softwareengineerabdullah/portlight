@@ -52,6 +52,19 @@ namespace Portlight
             K(24,   "#9DB4E8", 0.35f, 35, 20,  "#323C60", "#2E3756", "#1A2236", "#111830", "#283152", "#172034", "#26304C", "#2A4E62", "#12283A", 0.64f, "#5A6A9A", 0.0f),
         };
 
+        /// Şehir 3-6: varsayılan gün, öğle karesi şehrin ışığıyla değişir; sabah ve akşam ona doğru karışır.
+        public static Kare[] Sehir(Kare ogle)
+        {
+            var k = Varsayilan(); if (ogle.gunesGuc <= 0) return k;
+            ogle.saat = 13; k[3] = ogle; k[2] = Karis(k[2], ogle, 0.5f); k[4] = Karis(k[4], ogle, 0.35f); return k;
+        }
+        static Kare Karis(Kare a, Kare b, float t)
+        {
+            Color L(Color x, Color y) => Color.Lerp(x, y, t);
+            return new Kare { saat = a.saat, gunes = L(a.gunes, b.gunes), gunesGuc = Mathf.Lerp(a.gunesGuc, b.gunesGuc, t), yukseklik = a.yukseklik, yon = a.yon, ambUst = L(a.ambUst, b.ambUst), ambUfuk = L(a.ambUfuk, b.ambUfuk), ambAlt = L(a.ambAlt, b.ambAlt),
+                gokUst = L(a.gokUst, b.gokUst), gokUfuk = L(a.gokUfuk, b.gokUfuk), gokAlt = L(a.gokAlt, b.gokAlt), sis = L(a.sis, b.sis), suSig = L(a.suSig, b.suSig), suDerin = L(a.suDerin, b.suDerin), gece = a.gece, geceRenk = a.geceRenk, pozlama = Mathf.Lerp(a.pozlama, b.pozlama, t) };
+        }
+
         void Awake() { if (kareler == null || kareler.Length < 2) kareler = Varsayilan(); if (volume && volume.profile) volume.profile.TryGet(out ca); }
         public void SaatAyarla(float s) => sabitSaat = s;
 

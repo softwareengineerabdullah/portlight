@@ -17,7 +17,6 @@ namespace Portlight
         public ArayuzUI arayuz;
         public GunDongusu gun;
         public SehirGorunum gorunum;
-        bool FiyortMu => (Veri.meta?.sehir ?? 0) == 1;
         [System.NonSerialized] public float dalga = 1;   // HavaEfekt: fırtınada gemiler daha çok sallanır
 
         public LimanVerisi Veri { get; private set; }
@@ -329,7 +328,7 @@ namespace Portlight
                 // ayrılış: önce açığa çık (z → 12), sonra ana iskeleden mendireğin ötesine doğuya, ek iskelelerden batıya
                 var a = ayrilan[i]; a.t += dt / (float)(Ekonomi.AyrilisSure + 8); float t2 = Mathf.Clamp01(a.t);
                 float ez2 = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0f, 0.35f, t2)), ex2 = Mathf.Pow(Mathf.InverseLerp(0.2f, 1f, t2), 2);
-                float xSon = a.yer == 0 && !FiyortMu ? 50 : a.xHedef - 60;   // fiyortta doğuyu burun kapatır
+                float xSon = a.yer == 0 && Veri.meta.sehir == 0 ? 50 : a.xHedef - 60;   // diğer şehirlerde doğuyu kıyı/burun kapatır
                 a.go.transform.localPosition = new Vector3(Mathf.Lerp(a.xHedef, xSon, ex2), a.y, Mathf.Lerp(a.z, 12, ez2)); Salla(a.go, i + 1);
                 if (a.t >= 1) { Destroy(a.go); ayrilan.RemoveAt(i); }
             }
@@ -412,7 +411,8 @@ namespace Portlight
             parca.Add(katalog.Uret("YukGrubu", kok, new Vector3(xc - 6, 0, -10.2f), 0).transform);
             for (int k = 0; k < 2; k++) parca.Add(katalog.Uret("Tir", kok, new Vector3(xc - 3 + k * 0.9f, 0, -10.4f), 90, new Dictionary<string, string> { ["govde"] = Sec(AracRenk) }).transform);
             var ra = new System.Random(i * 31);
-            for (int k = 0; k < 16; k++)
+            int agacSay = Veri.meta.sehir is 2 or 3 ? 0 : 16;   // adada ve çölde çam yok
+            for (int k = 0; k < agacSay; k++)
             {
                 float x = xc - 19 + (float)ra.NextDouble() * 18, z = -12.8f - (float)ra.NextDouble() * 8, h = 1.1f + (float)ra.NextDouble() * 0.9f;
                 var c = new GameObject("Cam"); c.transform.SetParent(kok, false); c.transform.localPosition = new Vector3(x, -0.1f, z); c.transform.localScale = new Vector3(0.38f + h * 0.08f, h, 0.38f + h * 0.08f);
@@ -698,7 +698,7 @@ namespace Portlight
         /// Teknelerin dolaşma alanı şehre göre (fiyortta karşı kıyı yakın, daha dar su).
         void TekneleriYerlestir()
         {
-            var yer = FiyortMu ? new[] { (new Vector3(6, -0.4f, 8.5f), 3f), (new Vector3(-6, -0.4f, 9f), 3.5f), (new Vector3(-12, -0.42f, 6), 3f) }
+            var yer = Veri.meta.sehir != 0 ? new[] { (new Vector3(6, -0.4f, 8.5f), 3f), (new Vector3(-6, -0.4f, 9f), 3.5f), (new Vector3(-12, -0.42f, 6), 3f) }
                                : new[] { (new Vector3(6, -0.4f, 13), 4.5f), (new Vector3(-3, -0.4f, 17), 6f), (new Vector3(-10, -0.42f, 6), 3.5f) };
             for (int i = 0; i < tekneler.Count && i < yer.Length; i++) { tekneler[i].merkez = yer[i].Item1; tekneler[i].r = yer[i].Item2; }
         }

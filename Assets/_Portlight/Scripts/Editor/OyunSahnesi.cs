@@ -20,7 +20,8 @@ public static class OyunSahnesi
     public static void Kur()
     {
         HedefEkran.KurOyun();
-        var sehir2 = HedefEkran.FiyortDekor();
+        var dekor = new GameObject[SehirGorunum.SehirSayisi]; dekor[1] = HedefEkran.FiyortDekor();
+        for (int s = 2; s < SehirGorunum.SehirSayisi; s++) dekor[s] = HedefEkran.SehirDekor(s);
         // ten tonları ve gece parlayan malzemeler
         Mat("ten1", "#E8C4A8", "#B39AA6"); Mat("ten2", "#D2A07E", "#A07E8C"); Mat("ten3", "#A8714E", "#7A566A"); Mat("ten4", "#6E4A34", "#4E3846");
         M["isik"].SetFloat("_Glow", 0); M["isik"].SetFloat("_GeceParla", 1); M["isik"].SetColor("_GlowColor", new Color(1f, 0.85f, 0.6f) * 3.2f);
@@ -51,12 +52,14 @@ public static class OyunSahnesi
         gun.kareler = GunDongusu.Varsayilan();
 
         // ---- şehir görünümü: palet (Ege / fiyort), şehir 2 dekoru
-        var sg = kok.AddComponent<SehirGorunum>(); sg.sehir2Dekor = sehir2; sg.gun = gun; sg.malzemeler.Clear();
-        foreach (var kv in HedefEkran.PaletRenk(0))
+        var sg = kok.AddComponent<SehirGorunum>(); sg.dekor = dekor; sg.gun = gun; sg.malzemeler.Clear();
+        foreach (var kv in HedefEkran.SehirRenk(0))
         {
-            var f = HedefEkran.PaletRenk(1)[kv.Key];
-            sg.malzemeler.Add(new SehirGorunum.Renk { ad = kv.Key, malzeme = M[kv.Key], r0 = Hex(kv.Value.Item1), g0 = Hex(kv.Value.Item2), r1 = Hex(f.Item1), g1 = Hex(f.Item2) });
+            var rk = new SehirGorunum.Renk { ad = kv.Key, malzeme = M[kv.Key] };
+            for (int s = 0; s < SehirGorunum.SehirSayisi; s++) { var c = HedefEkran.SehirRenk(s)[kv.Key]; rk.r[s] = Hex(c.Item1); rk.g[s] = Hex(c.Item2); }
+            sg.malzemeler.Add(rk);
         }
+        for (int s = 2; s < SehirGorunum.SehirSayisi; s++) sg.ogle[s] = HedefEkran.SehirOgle(s);
         oyun.gorunum = sg;
 
         // ---- hava görselleri (yağmur, kar, sis): yumuşak daire dokulu saydam parçacık malzemesi
