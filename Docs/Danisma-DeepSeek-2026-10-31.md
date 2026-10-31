@@ -38,3 +38,10 @@ Gönderilen: oyun özeti (`gamefactory/docs/Danisman-Brief-Portlight.md` içeri�
 - 4 yükseltme kartını tek karta indirmek: darboğaz seçimi oyunun kimliği; onun yerine "önerilen" vurgusu zaten var, güçlendirilebilir.
 - İçeriği kısmak (6 şehir → 3, 32 kaptan → 16) Abdullah'ın "zengin içerik" isteğine ters; yalnızca lansman kapsamı olarak Abdullah karar verir.
 - "Liman İzni" aboneliği ve fiyat değişikliği Abdullah'ın kararı (§9.2 fiyatları onaylı).
+
+## 3. tur: uygulama spesifikasyonu (DeepSeek, özet)
+- **Pazarlık ekranı:** üstte müşteri büstü (nefes döngüsü 2 sn), altında diyalog, bütçe çubuğu (sol uç taban, tavan yazılmaz), kaydırıcı + "Teklifin: X", sabır halkası, altta küçük "Reddet" + büyük "Teklif et". Yeşil bölge taban..+%30 (müşteri güler), sarı bölge tavana kadar (kaş çatılır 200 ms ease-out, gözler kısılır), tavanın üstü kırmızı. Karşı teklif: büst öne eğilir 150 ms ease-out-back, 300 ms bekleme. Kabul: baş sallama 150 ms, altın ışık halkası 0,5→1,2 ölçek / 400 ms, "+$X" yukarı süzülür 600 ms.
+- **Juice (öncelik):** kasa (80 ms ölçek 1,15 ease-out-back + 3-4 altın parçacık 400 ms, hafif titreşim), mükemmel kaldırma (%5 terrakota flaş 100 ms + halka dalgası 200 ms, orta titreşim), yükseltme (düğme 50 ms içe, seviye yazısı yukarı kayıp yenisi aşağıdan gelir 200 ms ease-out-back, toz), gemi yanaşması (800 ms yavaşlama), yeni iskele (toz dağılır 600 ms, vinç açılır 1 sn, ışık süpürmesi 800 ms, güçlü titreşim), sandık (kapak 200 ms, ışık huzmesi 400 ms, kart döner 400 ms, nadirlik rengi), darboğaz değişimi (çerçeve geçişi 200 ms + nabız 1→1,05→1 400 ms), VIP varışı (altın parıltı 300 ms).
+- **Fırtına (3 öğe):** gökyüzü koyu petrol + liman ışıkları sıcak yanar; %15 opaklıkta 15° eğik ince yağmur; koyu dalga çizgileri + rüzgârda sallanma.
+
+**Claude kararları:** tavan ipucu = müşteri yüzü; kaşların çatıldığı eşik tavanın %90-100'ü arasında tohumlu rastgele (birebir okunamasın). Fırtınada ekran sarsıntısı yok. Kamera sarsıntısı yalnız mükemmel kaldırmada çok hafif.
