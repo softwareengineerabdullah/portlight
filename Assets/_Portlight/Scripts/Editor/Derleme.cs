@@ -22,7 +22,19 @@ public static class Derleme
         PlayerSettings.SetScriptingBackend(UnityEditor.Build.NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
         PlayerSettings.SplashScreen.showUnityLogo = false; PlayerSettings.SplashScreen.show = false;
         PlayerSettings.runInBackground = false;
+        ReklamAyarla();
         AssetDatabase.SaveAssets();
+    }
+
+    // AdMob uygulama kimlikleri: şimdilik Google test uygulaması. Portlight AdMob'da açılınca gerçekleriyle değiştir (AdMobReklam.Birim ile birlikte).
+    const string AdMobIos = "ca-app-pub-3940256099942544~1458002511", AdMobAndroid = "ca-app-pub-3940256099942544~3347511713";
+    /// GoogleMobileAdsSettings dahili (internal) sınıf: yansıtma ile yüklenip kimlikler yazılır.
+    public static string ReklamAyarla()
+    {
+        var t = System.Type.GetType("GoogleMobileAds.Editor.GoogleMobileAdsSettings, GoogleMobileAds.Editor"); if (t == null) return "AdMob ayarı bulunamadı";
+        var s = t.GetMethod("LoadInstance", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static).Invoke(null, null) as ScriptableObject;
+        t.GetProperty("GoogleMobileAdsIOSAppId").SetValue(s, AdMobIos); t.GetProperty("GoogleMobileAdsAndroidAppId").SetValue(s, AdMobAndroid);
+        EditorUtility.SetDirty(s); return "AdMob kimlikleri yazıldı";
     }
 
     [MenuItem("Portlight/Derle/iOS Simülatör")] public static string IosSimulator() => Ios(true);

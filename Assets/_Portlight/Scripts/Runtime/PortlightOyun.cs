@@ -24,6 +24,7 @@ namespace Portlight
         public MonetizeServisi Mon { get; private set; }
         public IReklamSaglayici reklam = new SahteReklam();   // SDK bağlanınca cihazda değiştirilir (M4 adım 5)
         public IMagazaSaglayici magaza = new SahteMagaza();
+        AdMobReklam admob;
         const string KAYIT = "portlight.v1";
         float kayitT, sahaGorselT;
         readonly System.Random r = new();
@@ -51,6 +52,7 @@ namespace Portlight
             Application.targetFrameRate = 60;
 #if !UNITY_EDITOR && (UNITY_IOS || UNITY_ANDROID)
             var iap = new UnityIapMagaza(); magaza = iap;
+            admob = new AdMobReklam(); reklam = admob; admob.Baslat();
 #endif
             magaza.Onaylandi += Onaylandi;
 #if !UNITY_EDITOR && (UNITY_IOS || UNITY_ANDROID)
@@ -74,7 +76,7 @@ namespace Portlight
             float dt = Time.deltaTime;
             long unix = Simdi(); Mon.Adim(unix, YerelGun()); Olay.havaKorumasi = Mon.HavaKorumasi(unix);
             Sim.Adim(dt); Olay.aktif = Veri.ftue >= 5; Olay.Adim(dt); Meta.Adim();
-            OtoIsler(dt);
+            OtoIsler(dt); admob?.Adim();
             GemiGuncelle(dt); VincGuncelle(dt); TasimaGuncelle(dt); SehirGuncelle(dt); IsciGuncelle(dt); TekneGuncelle(dt);
             sahaGorselT -= dt; if (sahaGorselT <= 0) { sahaGorselT = 0.2f; SahaGorsel(); }
             kayitT += dt; if (kayitT > 5) { kayitT = 0; Kaydet(); }
