@@ -16,6 +16,9 @@ namespace Portlight
         public List<GameObject> sahaKonteynerleri = new();   // istif sahası görselleri (alttan üste sıralı)
         public ArayuzUI arayuz;
         public GunDongusu gun;
+        public SehirGorunum gorunum;
+        bool FiyortMu => (Veri.meta?.sehir ?? 0) == 1;
+        [System.NonSerialized] public float dalga = 1;   // HavaEfekt: fırtınada gemiler daha çok sallanır
 
         public LimanVerisi Veri { get; private set; }
         public LimanSim Sim { get; private set; }
@@ -67,7 +70,8 @@ namespace Portlight
             GunKontrol();
             for (int i = 0; i < 10; i++) IsciUret(true);
             for (int i = 0; i < 4; i++) SehirAraci(true);
-            TekneUret("Yelkenli", new Vector3(6, -0.4f, 13), 4.5f); TekneUret("Yelkenli", new Vector3(-3, -0.4f, 17), 6f); TekneUret("Balikci", new Vector3(-10, -0.42f, 6), 3.5f);
+            gorunum?.Uygula(Veri.meta.sehir);
+            TekneUret("Yelkenli", Vector3.zero, 0); TekneUret("Yelkenli", Vector3.zero, 0); TekneUret("Balikci", Vector3.zero, 0); TekneleriYerlestir();
             for (int i = 0; i < vincArabalari.Length; i++) vincListe.Add(new VincDurum { araba = vincArabalari[i], yer = 0, sahne = i });
             for (int i = 1; i < Ekonomi.Iskele(Veri); i++) IskeleGorsel(i, false);
             VincleriGuncelle(); KameraSinir();
@@ -107,7 +111,7 @@ namespace Portlight
             arayuz?.Yazi(Dil.T("iskele.tamam", i + 1), new Color(0.85f, 0.64f, 0.25f)); Kaydet(); return true;
         }
         /// Franchise: limanı sat, ★ al, hedef şehirde baştan başla (sahnedeki görseller sıfırlanır).
-        public bool Franchise(int sehir) { int acik = Veri.meta.acikSehir; if (!Meta.Franchise(sehir)) return false; if (Veri.meta.acikSehir > acik) Mon.SehirAcildi(Simdi()); Haptik.Oynat(Haptik.Tur.Basari); GorselSifirla(); Kaydet(); return true; }
+        public bool Franchise(int sehir) { int acik = Veri.meta.acikSehir; if (!Meta.Franchise(sehir)) return false; if (Veri.meta.acikSehir > acik) Mon.SehirAcildi(Simdi()); Haptik.Oynat(Haptik.Tur.Basari); GorselSifirla(); gorunum?.Uygula(Veri.meta.sehir); TekneleriYerlestir(); Kaydet(); return true; }
 
         // ------------------------------------------------------------ ödüllü reklam + mağaza
         /// Ödüllü reklam: Liman İzni varsa izlemeden, yoksa reklam bitince ödül. tutar: çevrimdışı ×2 için ek kazanç.
@@ -249,12 +253,12 @@ namespace Portlight
                 // ayrılış: önce açığa çık (z → 12), sonra ana iskeleden mendireğin ötesine doğuya, ek iskelelerden batıya
                 var a = ayrilan[i]; a.t += dt / (float)(Ekonomi.AyrilisSure + 8); float t2 = Mathf.Clamp01(a.t);
                 float ez2 = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0f, 0.35f, t2)), ex2 = Mathf.Pow(Mathf.InverseLerp(0.2f, 1f, t2), 2);
-                float xSon = a.yer == 0 ? 50 : a.xHedef - 60;
+                float xSon = a.yer == 0 && !FiyortMu ? 50 : a.xHedef - 60;   // fiyortta doğuyu burun kapatır
                 a.go.transform.localPosition = new Vector3(Mathf.Lerp(a.xHedef, xSon, ex2), a.y, Mathf.Lerp(a.z, 12, ez2)); Salla(a.go, i + 1);
                 if (a.t >= 1) { Destroy(a.go); ayrilan.RemoveAt(i); }
             }
         }
-        void Salla(GameObject go, int faz) { if (!go) return; var p = go.transform.localPosition; go.transform.localPosition = new Vector3(p.x, -0.6f + Mathf.Sin(Time.time * 0.8f + faz) * 0.02f, p.z); }
+        void Salla(GameObject go, int faz) { if (!go) return; var p = go.transform.localPosition; float s = Mathf.Sin(Time.time * 0.8f * Mathf.Sqrt(dalga) + faz); go.transform.localPosition = new Vector3(p.x, -0.6f + s * 0.02f * dalga, p.z); go.transform.localRotation = Quaternion.Euler(0, 0, Mathf.Cos(Time.time * 0.7f + faz) * 0.8f * (dalga - 1)); }
 
         // ------------------------------------------------------------ VİNÇLER (araba: gemi ↔ rıhtım; konteyner taşır)
         /// Vinç: araba gemi ↔ rıhtım arasında konteyner taşır. yer: hizmet ettiği iskele; sahne: ana rıhtımdaki sahne vinci sırası (-1: ek iskele vinci).
@@ -478,6 +482,13 @@ namespace Portlight
         {
             var go = katalog.Uret(ad, dinamik, merkez, 0, ad == "Balikci" ? new Dictionary<string, string> { ["govde"] = Sec(GemiGovde) } : null);
             tekneler.Add(new Tekne { t = go.transform, merkez = merkez, r = yaricap, aci = (float)r.NextDouble() * 6, hiz = 0.05f + (float)r.NextDouble() * 0.04f });
+        }
+        /// Teknelerin dolaşma alanı şehre göre (fiyortta karşı kıyı yakın, daha dar su).
+        void TekneleriYerlestir()
+        {
+            var yer = FiyortMu ? new[] { (new Vector3(6, -0.4f, 8.5f), 3f), (new Vector3(-6, -0.4f, 9f), 3.5f), (new Vector3(-12, -0.42f, 6), 3f) }
+                               : new[] { (new Vector3(6, -0.4f, 13), 4.5f), (new Vector3(-3, -0.4f, 17), 6f), (new Vector3(-10, -0.42f, 6), 3.5f) };
+            for (int i = 0; i < tekneler.Count && i < yer.Length; i++) { tekneler[i].merkez = yer[i].Item1; tekneler[i].r = yer[i].Item2; }
         }
         void TekneGuncelle(float dt)
         {

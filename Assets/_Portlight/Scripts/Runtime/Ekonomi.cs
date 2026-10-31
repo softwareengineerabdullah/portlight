@@ -148,6 +148,7 @@ namespace Portlight
         public int kuyruk;   // açıkta bekleyen gemi sayısı (en fazla 2)
         // olay etkileri (OlayYoneticisi ve mini etkileşimler ayarlar)
         public double vincCarpan = 1, gelisCarpan = 1;   // gelisCarpan < 1: sis ya da gecikme (gemiler seyrek gelir)
+        public double tasimaCarpan = 1, buzCarpan = 1;   // gümrük denetimi, buzlanma
         public bool siradakiVip, siradakiSogutmali;
         public const double VipEkCarpan = 2, SogutmaliEkCarpan = 1, SogutmaliLimit = 60;
         public struct GemiOzet { public bool vip, sogutmali, zamaninda; public double bonus; }
@@ -165,7 +166,7 @@ namespace Portlight
         public bool HerhangiBosaltiyor { get { for (int i = 0; i < yerler.Count; i++) if (Bosaltiyor(i)) return true; return false; } }
         void YerleriEsitle() { while (yerler.Count < Ekonomi.Iskele(v)) yerler.Add(new Yanasma()); }
         /// Franchise ya da sıfırlama: tüm iskeleler boş, saha boş.
-        public void Sifirla() { yerler.Clear(); YerleriEsitle(); saha = 0; kuyruk = 0; gemiSayac = 0; odak = 0; }
+        public void Sifirla() { yerler.Clear(); YerleriEsitle(); saha = 0; kuyruk = 0; gemiSayac = 0; odak = 0; vincCarpan = gelisCarpan = tasimaCarpan = buzCarpan = 1; }
 
         public void Adim(double dt)
         {
@@ -216,7 +217,7 @@ namespace Portlight
             double toplamB = 0;
             if (n > 0)
             {
-                double pay = Ekonomi.VincHizV(v) * vincCarpan * dt / n;
+                double pay = Ekonomi.VincHizV(v) * vincCarpan * buzCarpan * dt / n;
                 for (int i = 0; i < yerler.Count; i++)
                 {
                     var y = yerler[i]; if (y.asama != GemiAsama.Yanasik || y.gemiKalan <= 0) continue;
@@ -226,7 +227,7 @@ namespace Portlight
             }
             SonBosaltmaHizi = dt > 0 ? toplamB / dt : 0;
             // taşıma: sahadan çıkış → kasa
-            double t = Math.Min(Ekonomi.TasimaHizV(v) * dt, saha); saha -= t;
+            double t = Math.Min(Ekonomi.TasimaHizV(v) * tasimaCarpan * dt, saha); saha -= t;
             SonTasimaHizi = dt > 0 ? t / dt : 0;
             if (t > 0) { var kazanc = t * Ekonomi.KonteynerDeger(v); v.kasa = Math.Min(Ekonomi.KasaTavan(v), v.kasa + kazanc); v.toplam += kazanc; Tasindi?.Invoke(t); }
         }

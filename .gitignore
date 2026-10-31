@@ -140,3 +140,8 @@ crashlytics-build.properties
 .DS_Store
 # yerel ekran görüntüleri
 Assets/Ekran/
+
+# Menüden yeniden üretilen seçenek/konsept varlıkları
+Assets/Settings/K_Portlight_F[123]_*
+Assets/Scenes/Konsept_*
+Assets/_Portlight/Scenes/HedefEkran_F[123]_*

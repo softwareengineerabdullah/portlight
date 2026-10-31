@@ -42,13 +42,24 @@ public static partial class HedefEkran
     [MenuItem("Portlight/Fiyort Seçenekleri/F3 Kutup Akşamı")] public static void KurF3() => Kur(F3);
     public static void KurFiyort(int n) => Kur(n == 1 ? F1 : n == 2 ? F2 : F3);
 
-    static void Fiyort()
+    /// Oyun sahnesine şehir 2 dekoru: "Sehir2Dekor" kökü altında, kapalı. Ek iskeleler batıya uzadığı için kıyılar geniş.
+    public static GameObject FiyortDekor()
+    {
+        var eski = Kok; var kok = new GameObject("Sehir2Dekor").transform; kok.SetParent(eski, false); Kok = kok;
+        try { Fiyort(true); } finally { Kok = eski; }
+        kok.gameObject.SetActive(false); return kok.gameObject;
+    }
+    /// Şehir paletleri (renk, gölge tonu): 0 Ege (A), 1 fiyort.
+    public static Dictionary<string, (string, string)> PaletRenk(int sehir) => sehir == 1 ? FiyortRenk : A.renk;
+
+    static void Fiyort(bool genis = false)
     {
         // karşı kıyı (uzun sırt), sağda limana sokulan burun, solda ve arkada kapanan duvarlar → kanal hissi
-        Yamac(new Vector3(2, -0.85f, 21.5f), 0, 70, 14, 10f, 3);
+        float bx = genis ? -32 : 0, ek = genis ? 64 : 0;
+        Yamac(new Vector3(2 + bx, -0.85f, 21.5f), 0, 70 + ek, 14, 10f, 3);
         Yamac(new Vector3(21.5f, -0.85f, 10), 90, 24, 12, 7.5f, 11);
-        Yamac(new Vector3(-30, -0.85f, 10), -90, 34, 14, 9f, 17);
-        Yamac(new Vector3(0, -0.85f, -36), 180, 90, 16, 9f, 23);
+        Yamac(new Vector3(genis ? -96 : -30, -0.85f, 10), -90, 34, 14, 9f, 17);
+        Yamac(new Vector3(bx, -0.85f, -36), 180, 90 + ek, 16, 9f, 23);
 
         // karşı kıyıda düzlük + kırmızı ahşap kayıkhaneler, iskele
         K("kum", new Vector3(3, -0.45f, 14.2f), new Vector3(13, 0.8f, 2.2f));
@@ -57,11 +68,11 @@ public static partial class HedefEkran
         K("kum", new Vector3(15.6f, -0.45f, 2.4f), new Vector3(2.2f, 0.8f, 5f)); Ev(new Vector3(15.6f, -0.05f, 1.4f), 90, 1.0f); Ev(new Vector3(15.7f, -0.05f, 3.2f), 90, 0.85f);   // burnun dibinde iki ev
 
         // limanın arkası: kum yerine çam ormanı
-        K("cimen", new Vector3(-0.5f, -0.4f, -22), new Vector3(70, 0.62f, 14));
+        K("cimen", new Vector3(-0.5f, -0.4f, -22.7f), new Vector3(70, 0.62f, 12.6f));   // şehir yolu (z −15.55) açıkta kalır
         var ra = new System.Random(3);
         for (int i = 0; i < 70; i++)
         {
-            float x = -30 + (float)ra.NextDouble() * 60, z = -16.6f - (float)ra.NextDouble() * 10; if (z > -17.5f && x > -12 && x < 12 && ra.NextDouble() < 0.6) continue;
+            float x = -30 + (float)ra.NextDouble() * 60, z = -17f - (float)ra.NextDouble() * 10; if (z > -17.8f && x > -12 && x < 12 && ra.NextDouble() < 0.6) continue;
             float h = 0.9f + (float)ra.NextDouble() * 1.1f; Koni(ra.NextDouble() < 0.7 ? "cimen" : "petrol", new Vector3(x, -0.1f, z), 0.26f + h * 0.12f, h, 6, null, ra.Next(360));
         }
 

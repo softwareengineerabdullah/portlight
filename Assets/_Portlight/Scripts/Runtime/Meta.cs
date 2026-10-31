@@ -12,7 +12,7 @@ namespace Portlight
     public enum Sayac { Konteyner = 0, Yukseltme = 1, KasaTopla = 2, Kaldirma = 3, Vip = 4, Sogutmali = 5, Kazanc = 6, Franchise = 7 }
 
     public class KaptanTanim { public int id; public string ad; public Nadirlik nadir; public Rol rol; public Bonus bonus; }
-    public class SehirTanim { public string anahtar; public double deger, maliyet, sogutmaliAgirlik, firtinaAgirlik, sisAgirlik; }
+    public class SehirTanim { public string anahtar; public double deger, maliyet, sogutmaliAgirlik, firtinaAgirlik, sisAgirlik, buzAgirlik; }
     public class Sinerji { public int a, b; public double deger; public string anahtar; }
 
     /// Meta katmanından gelen hesaplanmış çarpanlar (kaydedilmez; MetaServisi.Hesapla doldurur). Varsayılanlar M1/M2 dengesidir.
@@ -55,7 +55,7 @@ namespace Portlight
         {
             new() { anahtar = "sehir.0", deger = 1, maliyet = 1, sogutmaliAgirlik = 1, firtinaAgirlik = 1, sisAgirlik = 0 },
             // Kuzey fiyordu: değer ×60, maliyet ×60·2 (hedef süre ×2), soğutmalı kargo sık, sis var
-            new() { anahtar = "sehir.1", deger = 60, maliyet = 120, sogutmaliAgirlik = 3, firtinaAgirlik = 0.5, sisAgirlik = 1.5 },
+            new() { anahtar = "sehir.1", deger = 60, maliyet = 120, sogutmaliAgirlik = 3, firtinaAgirlik = 0.5, sisAgirlik = 1.5, buzAgirlik = 1.2 },
         };
         public static readonly KaptanTanim[] Kaptanlar = KaptanTablosu();
         public static readonly Sinerji[] Sinerjiler =
@@ -83,7 +83,7 @@ namespace Portlight
         public const int GunlukOdul = 2, GunlukBonus = 4, HaftalikOdul = 20;
         /// Şehirde 30. Liman Seviyesi için gereken XP (yükseltme sayısı). Çekirdek ekonomi logaritmik büyür (maliyet üstel),
         /// bu yüzden şehrin hedef süresi XP eşiğiyle ayarlanır; değerler DengeSim ile seçildi.
-        public static readonly double[] FranchiseXp = { 660, 760 };
+        public static readonly double[] FranchiseXp = { 630, 720 };
         const double SvUs = 0.8;
 
         static KaptanTanim[] KaptanTablosu()

@@ -20,6 +20,7 @@ public static class OyunSahnesi
     public static void Kur()
     {
         HedefEkran.KurOyun();
+        var sehir2 = HedefEkran.FiyortDekor();
         // ten tonları ve gece parlayan malzemeler
         Mat("ten1", "#E8C4A8", "#B39AA6"); Mat("ten2", "#D2A07E", "#A07E8C"); Mat("ten3", "#A8714E", "#7A566A"); Mat("ten4", "#6E4A34", "#4E3846");
         M["isik"].SetFloat("_Glow", 0); M["isik"].SetFloat("_GeceParla", 1); M["isik"].SetColor("_GlowColor", new Color(1f, 0.85f, 0.6f) * 3.2f);
@@ -49,6 +50,18 @@ public static class OyunSahnesi
         gun.gunes = Object.FindAnyObjectByType<Light>(); gun.gok = RenderSettings.skybox; gun.su = M["su"]; gun.volume = Object.FindAnyObjectByType<Volume>();
         gun.kareler = GunDongusu.Varsayilan();
 
+        // ---- şehir görünümü: palet (Ege / fiyort), şehir 2 dekoru
+        var sg = kok.AddComponent<SehirGorunum>(); sg.sehir2Dekor = sehir2; sg.gun = gun; sg.malzemeler.Clear();
+        foreach (var kv in HedefEkran.PaletRenk(0))
+        {
+            var f = HedefEkran.PaletRenk(1)[kv.Key];
+            sg.malzemeler.Add(new SehirGorunum.Renk { ad = kv.Key, malzeme = M[kv.Key], r0 = Hex(kv.Value.Item1), g0 = Hex(kv.Value.Item2), r1 = Hex(f.Item1), g1 = Hex(f.Item2) });
+        }
+        oyun.gorunum = sg;
+
+        // ---- hava görselleri (yağmur, kar, sis): yumuşak daire dokulu saydam parçacık malzemesi
+        var hava = new GameObject("Hava").AddComponent<HavaEfekt>(); hava.parcacik = ParcacikMalzeme(); hava.gunes = gun.gunes; hava.volume = gun.volume;
+
         // ---- kamera
         var cam = Camera.main; cam.orthographicSize = 12.5f;
         var kk = cam.gameObject.AddComponent<KameraKontrol>(); kk.xSinir = new Vector2(-8, 10); kk.zSinir = new Vector2(-13, 5);
@@ -68,5 +81,24 @@ public static class OyunSahnesi
         EditorSceneManager.SaveScene(sahne, "Assets/_Portlight/Scenes/Oyun.unity");
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene("Assets/_Portlight/Scenes/Oyun.unity", true) };
         Debug.Log("Portlight oyun sahnesi kuruldu: Assets/_Portlight/Scenes/Oyun.unity");
+    }
+
+    static Material ParcacikMalzeme()
+    {
+        const string DOKU = "Assets/_Portlight/Art/Parcacik.png", MAT = "Assets/_Portlight/Art/Parcacik.mat";
+        if (!File.Exists(DOKU))
+        {
+            var t = new Texture2D(64, 64, TextureFormat.RGBA32, false);
+            for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++) { float d = Vector2.Distance(new Vector2(x, y), new Vector2(31.5f, 31.5f)) / 31.5f; t.SetPixel(x, y, new Color(1, 1, 1, Mathf.Clamp01(1 - d * d) )); }
+            File.WriteAllBytes(DOKU, t.EncodeToPNG()); AssetDatabase.ImportAsset(DOKU);
+            var imp = (TextureImporter)AssetImporter.GetAtPath(DOKU); imp.alphaIsTransparency = true; imp.mipmapEnabled = false; imp.wrapMode = TextureWrapMode.Clamp; imp.SaveAndReimport();
+        }
+        var m = AssetDatabase.LoadAssetAtPath<Material>(MAT);
+        if (m == null) { m = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit")); AssetDatabase.CreateAsset(m, MAT); }
+        m.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(DOKU)); m.SetColor("_BaseColor", Color.white);
+        m.SetFloat("_Surface", 1); m.SetFloat("_Blend", 0); m.SetFloat("_ZWrite", 0);
+        m.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha); m.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+        m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT"); m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+        EditorUtility.SetDirty(m); return m;
     }
 }

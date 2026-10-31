@@ -39,6 +39,19 @@ namespace Portlight
             K(24,   "#9DB4E8", 0.35f, 35, 20,  "#3A4466", "#353E5C", "#1E2638", "#141B33", "#2C3556", "#1A2438", "#2A3450", "#2E5662", "#152C3C", 0.62f, "#5A6A9A", 0.0f),
         };
 
+        /// Kuzey Fiyordu (Abdullah'ın seçimi F3, "kutup akşamı"): güneş gün boyu alçakta, pembe-şeftali ufuk, mor gölgeler, buz mavisi su.
+        public static Kare[] Fiyort() => new[]
+        {
+            K(0,    "#9DB4E8", 0.35f, 35, 20,  "#323C60", "#2E3756", "#1A2236", "#111830", "#283152", "#172034", "#26304C", "#2A4E62", "#12283A", 0.64f, "#5A6A9A", 0.0f),
+            K(6,    "#FFB8A0", 0.75f, 8,  -100,"#B8AECB", "#DEBCB8", "#7C84A0", "#A496C0", "#F0BFAE", "#71889E", "#DCBDBA", "#98AEB8", "#4C6884", 0.2f,  "#8E86B0", 0.1f),
+            K(9,    "#FFD2B6", 1.1f,  20, -78, "#BCC0D8", "#DCCBCA", "#8590A8", "#9AA8CC", "#F2D4C2", "#86A0B4", "#DED0CE", "#A6BCC2", "#46607A", 0.0f,  "#FFFFFF", 0.16f),
+            K(13,   "#FFC8A6", 1.3f,  26, -66, "#AEB2CE", "#D8C2C4", "#7C86A2", "#8E9CC4", "#F1CDB8", "#7D97AE", "#DCC8C6", "#A3B6BE", "#3A5272", 0.0f,  "#FFFFFF", 0.1f),
+            K(18,   "#FFA890", 1.25f, 14, -74, "#A49CC4", "#DCB4B4", "#727A9C", "#7E86BC", "#F2B8A4", "#6E86A6", "#D8B4B8", "#98A8BA", "#344A6C", 0.0f,  "#FFFFFF", 0.08f),
+            K(20.5f,"#E7A0A8", 0.55f, 6,  -85, "#76729E", "#A086A2", "#485274", "#46447C", "#CF8A90", "#3A4A6A", "#847A9A", "#6A8496", "#2A4660", 0.4f,  "#8A7AAE", 0.05f),
+            K(23,   "#9DB4E8", 0.35f, 35, 20,  "#323C60", "#2E3756", "#1A2236", "#111830", "#283152", "#172034", "#26304C", "#2A4E62", "#12283A", 0.64f, "#5A6A9A", 0.0f),
+            K(24,   "#9DB4E8", 0.35f, 35, 20,  "#323C60", "#2E3756", "#1A2236", "#111830", "#283152", "#172034", "#26304C", "#2A4E62", "#12283A", 0.64f, "#5A6A9A", 0.0f),
+        };
+
         void Awake() { if (kareler == null || kareler.Length < 2) kareler = Varsayilan(); if (volume && volume.profile) volume.profile.TryGet(out ca); }
         public void SaatAyarla(float s) => sabitSaat = s;
 

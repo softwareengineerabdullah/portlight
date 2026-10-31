@@ -19,11 +19,11 @@ namespace Portlight
         Text para, gelir, saat, kasaYazi; Button kasaBtn; RectTransform kasaRT;
         class Kart { public Birim b; public Image arka, cerceve; public Text ad, sv, etki, maliyet; public Button btn; public Image btnArka; public GameObject rozet; }
         readonly List<Kart> kartlar = new();
-        RectTransform kok; Text toast; float toastT; GameObject cevrimdisi;
+        RectTransform kok, toastArka; Text toast; float toastT; GameObject cevrimdisi;
         RectTransform olayKart; Text olayBaslik, olayMetin, olayEvet, olayHayir, olayEk; GameObject olayEkKutu; Image olaySure; OlayYoneticisi.Tur gosterilenOlay;
         RectTransform kaldir, kaldirIsaret; float kaldirT;
         RectTransform rehber; Text rehberYazi; int rehberAdim = -1; float rehberBitis; Text gemiEtiket;
-        RectTransform iskeleBtn; Text iskeleYazi;
+        RectTransform iskeleBtn; Text iskeleYazi; RectTransform durumKutu; Text durumYazi;
         PortlightOyun Oyun => PortlightOyun.Ornek;
 
         void Awake() => Kur();
@@ -87,14 +87,19 @@ namespace Portlight
             gemiEtiket = Metin(kok, "GemiEtiket", "", 40, Altin, TextAnchor.MiddleCenter, Vector2.zero, new Vector2(400, 60), true);
             gemiEtiket.rectTransform.anchorMin = gemiEtiket.rectTransform.anchorMax = Vector2.zero; gemiEtiket.rectTransform.pivot = new Vector2(0.5f, 0.5f);
             gemiEtiket.gameObject.AddComponent<Outline>().effectColor = new Color(1, 1, 1, 0.85f);
-            toast = Metin(kok, "Toast", "", 52, Komur, TextAnchor.MiddleCenter, new Vector2(0, -420), new Vector2(1000, 80), true, false, false, true);
-            toast.gameObject.AddComponent<Outline>().effectColor = new Color(1, 1, 1, 0.8f);
+            // bildirim: sahnenin üstünde kaybolmasın diye yumuşak açık zemin üstünde
+            toastArka = Kutu(kok, "ToastArka", new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-300, -460), new Vector2(300, -380), Panel);
+            toastArka.pivot = new Vector2(0.5f, 1); toastArka.GetComponent<Image>().raycastTarget = false; toastArka.gameObject.SetActive(false);
+            toast = Metin(kok, "Toast", "", 46, Komur, TextAnchor.MiddleCenter, new Vector2(0, -420), new Vector2(1000, 80), true, false, false, true);
             // yeni iskele düğmesi (yatırımcı şeridinin karşısında, sağda)
             iskeleBtn = Kutu(kok, "Iskele", new Vector2(1, 1), new Vector2(1, 1), new Vector2(-520, -444), new Vector2(-36, -370), Komur);
             iskeleBtn.gameObject.AddComponent<Button>().onClick.AddListener(() => Oyun.IskeleKur());
             iskeleYazi = Metin(iskeleBtn, "Y", "", 30, Color.white, TextAnchor.MiddleCenter, Vector2.zero, Vector2.zero, true, false, true);
+            // aktif olay durumu (süreli etkiler)
+            durumKutu = Kutu(kok, "Durum", new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-300, -530), new Vector2(300, -462), Komur);
+            durumYazi = Metin(durumKutu, "Y", "", 30, Color.white, TextAnchor.MiddleCenter, Vector2.zero, Vector2.zero, true, false, true);
             MetaKur();
-            toast.transform.SetAsLastSibling();
+            toastArka.SetAsLastSibling(); toast.transform.SetAsLastSibling();
         }
 
         void Update()
@@ -132,7 +137,14 @@ namespace Portlight
                 iskeleBtn.localScale = yeter ? Vector3.one * (1 + Mathf.Sin(Time.time * 4) * 0.02f) : Vector3.one;
             }
             OlayGuncelle(); KaldirGuncelle(); RehberGuncelle(); EtiketGuncelle(); MetaGuncelle();
-            if (toastT > 0) { toastT -= Time.deltaTime; var c2 = toast.color; c2.a = Mathf.Clamp01(toastT); toast.color = c2; toast.rectTransform.anchoredPosition = new Vector2(0, -420 + (1.6f - toastT) * 30); }
+            if (toastT > 0)
+            {
+                toastT -= Time.deltaTime; float a = Mathf.Clamp01(toastT); var c2 = toast.color; c2.a = a; toast.color = c2;
+                float y = -680 + (1.6f - toastT) * 20; toast.rectTransform.anchoredPosition = new Vector2(0, y);
+                var ai = toastArka.GetComponent<Image>(); var pc = Panel; pc.a *= a; ai.color = pc;
+                toastArka.sizeDelta = new Vector2(Mathf.Min(1060, toast.preferredWidth + 90), 84); toastArka.anchoredPosition = new Vector2(0, y + 2);
+                if (toastT <= 0) toastArka.gameObject.SetActive(false);
+            }
         }
 
         // ------------------------------------------------------------ olay kartı
@@ -144,18 +156,38 @@ namespace Portlight
                 gosterilenOlay = t; olayKart.gameObject.SetActive(t != OlayYoneticisi.Tur.Yok);
                 if (t != OlayYoneticisi.Tur.Yok)
                 {
-                    string on = t switch { OlayYoneticisi.Tur.Vip => "vip", OlayYoneticisi.Tur.Sogutmali => "sog", OlayYoneticisi.Tur.Sis => "sis", _ => "fir" };
-                    olayBaslik.text = Dil.T(on + ".baslik"); olayMetin.text = t == OlayYoneticisi.Tur.Sis ? Dil.T("sis.metin", Ekonomi.Sayi(o.FenerMaliyet)) : Dil.T(on + ".metin", o.SogutmaliLimit); olayEvet.text = Dil.T(on + ".evet"); olayHayir.text = Dil.T(on + ".hayir");
-                    olayBaslik.color = t == OlayYoneticisi.Tur.Vip ? Altin : t == OlayYoneticisi.Tur.Sogutmali ? Buz : Komur; olayKart.localScale = Vector3.one * 0.9f;
+                    string on = t switch
+                    {
+                        OlayYoneticisi.Tur.Vip => "vip", OlayYoneticisi.Tur.Sogutmali => "sog", OlayYoneticisi.Tur.Sis => "sis", OlayYoneticisi.Tur.Gecikme => "gec",
+                        OlayYoneticisi.Tur.Gumruk => "gum", OlayYoneticisi.Tur.Acele => "acele", OlayYoneticisi.Tur.Buz => "buz", _ => "fir"
+                    };
+                    olayBaslik.text = Dil.T(on + ".baslik");
+                    olayMetin.text = t switch
+                    {
+                        OlayYoneticisi.Tur.Sis => Dil.T("sis.metin", Ekonomi.Sayi(o.FenerMaliyet)),
+                        OlayYoneticisi.Tur.Gecikme or OlayYoneticisi.Tur.Gumruk or OlayYoneticisi.Tur.Buz => Dil.T(on + ".metin", Ekonomi.Sayi(o.CozumMaliyet(t))),
+                        OlayYoneticisi.Tur.Acele => Dil.T("acele.metin", o.AceleOnizleme.ToString("0")),
+                        _ => Dil.T(on + ".metin", o.SogutmaliLimit)
+                    };
+                    olayEvet.text = Dil.T(on + ".evet"); olayHayir.text = Dil.T(on + ".hayir");
+                    olayBaslik.color = t is OlayYoneticisi.Tur.Vip or OlayYoneticisi.Tur.Acele ? Altin : t is OlayYoneticisi.Tur.Sogutmali or OlayYoneticisi.Tur.Buz ? Buz : Komur; olayKart.localScale = Vector3.one * 0.9f;
                 }
             }
             if (t != OlayYoneticisi.Tur.Yok)
             {
                 var yer = t == OlayYoneticisi.Tur.Vip ? Reklam.VipAninda : Reklam.HavaRaporu;
-                bool ekGoster = (t != OlayYoneticisi.Tur.Sogutmali) && Oyun.Mon.Uygun(yer) && Oyun.Veri.ftue >= 5;
+                bool ekGoster = t is OlayYoneticisi.Tur.Vip or OlayYoneticisi.Tur.Firtina or OlayYoneticisi.Tur.Sis or OlayYoneticisi.Tur.Gecikme or OlayYoneticisi.Tur.Buz && Oyun.Mon.Uygun(yer) && Oyun.Veri.ftue >= 5;
                 if (olayEkKutu.activeSelf != ekGoster) olayEkKutu.SetActive(ekGoster);
                 if (ekGoster) olayEk.text = Dil.T(yer == Reklam.VipAninda ? "rek.vip" : "rek.hava.teklif") + (Oyun.Mon.ReklamsizAl ? "" : "  ▶");
             }
+            // süreli etkiler: en acil olanı göster
+            string dur = o.AceleKalan > 0 ? Dil.T("dur.acele", o.AceleSayac.ToString("0"), o.AceleHedef.ToString("0"), o.AceleKalan.ToString("0"))
+                : o.FirtinaKalan > 0 ? Dil.T("dur.fir", o.FirtinaKalan.ToString("0")) : o.BuzKalan > 0 ? Dil.T("dur.buz", o.BuzKalan.ToString("0"))
+                : o.GecikmeKalan > 0 ? Dil.T("dur.gec", o.GecikmeKalan.ToString("0")) : o.SisKalan > 0 ? Dil.T("dur.sis", o.SisKalan.ToString("0"))
+                : o.GumrukKalan > 0 ? Dil.T("dur.gum", o.GumrukKalan.ToString("0")) : null;
+            bool durGoster = dur != null && t == OlayYoneticisi.Tur.Yok;
+            if (durumKutu.gameObject.activeSelf != durGoster) durumKutu.gameObject.SetActive(durGoster);
+            if (durGoster) { durumYazi.text = dur; durumKutu.GetComponent<Image>().color = o.AceleKalan > 0 ? Altin : o.BuzKalan > 0 ? Buz : Komur; }
             if (t != OlayYoneticisi.Tur.Yok) { olaySure.fillAmount = (float)(o.TeklifKalan / 30.0); olayKart.localScale = Vector3.Lerp(olayKart.localScale, Vector3.one, Time.deltaTime * 10); }
         }
         void Bildirim(string m)
@@ -201,7 +233,7 @@ namespace Portlight
         }
 
         void Vurgula(Kart k) { k.arka.transform.localScale = Vector3.one * 1.06f; Yazi($"{Dil.T("birim." + (int)k.b)} {Dil.T("sv", Oyun.Veri.Seviye(k.b))}", Terra); }
-        public void Yazi(string s, Color c) { toast.text = s; c.a = 1; toast.color = c; toastT = 1.6f; }
+        public void Yazi(string s, Color c) { toast.text = s; c.a = 1; toast.color = c; toastT = 1.6f; toastArka.gameObject.SetActive(true); }
 
         /// Dünyadaki bir noktadan yükselen küçük "+$" yazısı.
         public void UcanPara(Vector3 dunya)

@@ -106,4 +106,31 @@ public class EkonomiTestleri
         var v = new LimanVerisi(); var m = new MetaServisi(v); v.iskele = 3; v.rihtim = 1 + (int)MetaServisi.FranchiseXp[0];
         Assert.IsTrue(m.Franchise(1)); Assert.AreEqual(1, v.iskele);
     }
+    [Test] public void GecikmeBekleyinceGemilerSeyrek()
+    {
+        var v = new LimanVerisi { para = 0 }; var s = new LimanSim(v); var o = new OlayYoneticisi(s, 5);
+        o.TeklifEt(OlayYoneticisi.Tur.Gecikme); o.Sec(true);   // para yok: ödenemez, bekler
+        Assert.AreEqual(OlayYoneticisi.GecikmeGelis, s.gelisCarpan, 1e-9);
+        for (int i = 0; i < 1000; i++) o.Adim(0.1); Assert.AreEqual(1, s.gelisCarpan, 1e-9);
+    }
+    [Test] public void GumrukOdenirseCezaYok()
+    {
+        var v = new LimanVerisi { para = 1e12 }; var s = new LimanSim(v); var o = new OlayYoneticisi(s, 5);
+        o.TeklifEt(OlayYoneticisi.Tur.Gumruk); o.Sec(true); Assert.AreEqual(1, s.tasimaCarpan, 1e-9); Assert.Less(v.para, 1e12);
+        o.TeklifEt(OlayYoneticisi.Tur.Gumruk); o.Sec(false); Assert.AreEqual(OlayYoneticisi.GumrukTasima, s.tasimaCarpan, 1e-9);
+    }
+    [Test] public void BuzVincleriYavaslatir()
+    {
+        var v = new LimanVerisi(); var s = new LimanSim(v); var o = new OlayYoneticisi(s, 5);
+        o.TeklifEt(OlayYoneticisi.Tur.Buz); o.Sec(false); Assert.AreEqual(OlayYoneticisi.BuzVinc, s.buzCarpan, 1e-9);
+        o.HavayiTemizle(); Assert.AreEqual(1, s.buzCarpan, 1e-9);
+    }
+    [Test] public void AceleSiparisHedefTutarsaOder()
+    {
+        var v = new LimanVerisi { rihtim = 30, vinc = 30, saha = 30, tasima = 30 }; var s = new LimanSim(v); var o = new OlayYoneticisi(s, 5);
+        string son = null; o.Bildirim += b => son = b;
+        o.TeklifEt(OlayYoneticisi.Tur.Acele); o.Sec(true); Assert.Greater(o.AceleKalan, 0);
+        for (int i = 0; i < 20 * 70 && o.AceleKalan > 0; i++) { s.Adim(0.05); o.Adim(0.05); }
+        Assert.IsNotNull(son); Assert.IsTrue(son.StartsWith("acele."));
+    }
 }

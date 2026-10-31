@@ -76,7 +76,7 @@ public static class KaptanPortre
         for (int i = 0; i < k.Length; i++)
         {
             var imp = (TextureImporter)AssetImporter.GetAtPath($"{KLASOR}/k{i:00}.png");
-            imp.textureType = TextureImporterType.Sprite; imp.alphaIsTransparency = true; imp.mipmapEnabled = false; imp.maxTextureSize = Boyut; imp.SaveAndReimport();
+            imp.textureType = TextureImporterType.Sprite; imp.spriteImportMode = SpriteImportMode.Single; imp.alphaIsTransparency = true; imp.mipmapEnabled = false; imp.maxTextureSize = Boyut; imp.SaveAndReimport();
         }
         Debug.Log($"Kaptan portreleri üretildi: {k.Length}");
     }
