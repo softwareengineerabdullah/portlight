@@ -18,6 +18,7 @@ var sim = new LimanSim(v); meta.Bagla(sim);
 var olay = new OlayYoneticisi(sim, 11);
 var mon = new MonetizeServisi(v, meta);
 var ofis = new OfisServisi(v, meta, sim);
+var etk = new EtkinlikServisi(v, meta); sim.GemiAyrildi += () => etk.Ekle(EtkinlikServisi.GemiPuan, 0);
 const double dt = 0.25;
 double t = 0;   // oyun içi geçen toplam saniye (aktif + çevrimdışı)
 var olaylar = new List<string>();
@@ -28,7 +29,7 @@ double aktifSn = 0; int dalSay = 0;
 for (int gun = 0; gun < gunSayi; gun++)
 {
     long gunNo = MonetizeServisi.SezonBaslangicGun + gun; mon.Adim(gunNo * 86400, gunNo);
-    meta.GorevKontrol(gunNo); meta.GirisKontrol(gunNo, r);
+    meta.GorevKontrol(gunNo); meta.GirisKontrol(gunNo, r); etk.Adim(gunNo);
     for (int o = 0; o < oturum; o++)
     {
         // oturum başı: çevrimdışı kazanç (oturum araları ~ (24 sa - aktif) / oturum)
@@ -37,7 +38,8 @@ for (int gun = 0; gun < gunSayi; gun++)
         double son = dakika * 60, kasaT = 0;
         for (double s = 0; s < son; s += dt)
         {
-            sim.Adim(dt); olay.Adim(dt); meta.Adim(); ofis.Adim(dt);
+            etk.Uygula(v.c); sim.Adim(dt); olay.Adim(dt); meta.Adim(); ofis.Adim(dt);
+            while (etk.Hazir > 0) etk.Al(r);
             if (ofisAl && v.ofis.bekleyen.Count > 0 && ofis.SozlesmeYeri) { var sn = ofis.Teklif(0, 0.1); if (sn == OfisServisi.Sonuc.KarsiTeklif) ofis.KarsiKabul(0); }
             if (ofisAl && v.ofis.ilanlar.Count > 0 && ofis.SozlesmeYeri && v.para >= v.ofis.ilanlar[0].teminat) { ofis.IhaleTeklif(0, 0.1, out _); } t += dt; aktifSn += dt;
             if (olay.Teklif != OlayYoneticisi.Tur.Yok && olay.TeklifKalan < 27) olay.Sec(true);

@@ -38,6 +38,7 @@ namespace Portlight
                 bool rek = Oyun.Mon.Uygun(Reklam.Insaat);
                 Dugme(b, new Vector2(0.5f, 0), new Vector2(1, 0), new Vector2(10, 20), new Vector2(-30, 100), Dil.T("isk.reklam") + (Oyun.Mon.ReklamsizAl ? "" : "  ▶"), rek, () => Oyun.ReklamIzle(Reklam.Insaat, 0, KartYenile), Altin);
                 y -= 280;
+                Yukseklik(k, y + 10); return;   // inşaat sürerken kart kısa: yalnız süre ve hızlandırma
             }
             if (!Ekonomi.IskeleHazir(v, yer)) { Metin(k, "Not", Dil.T("isk.insaatta"), 28, Gri, TextAnchor.UpperLeft, new Vector2(40, y - 10), new Vector2(900, 40)); Yukseklik(k, y - 60); return; }
             for (int d = 0; d < 3; d++)

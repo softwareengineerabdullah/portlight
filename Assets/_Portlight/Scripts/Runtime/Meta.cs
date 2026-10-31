@@ -28,6 +28,9 @@ namespace Portlight
         public double deger = 1, sehirDeger = 1, sehirMaliyet = 1, vip = 1, sogutmali = 1, kasa = 1, vipSans = 1;
         public double cevOran = Ekonomi.CevrimdisiOran, cevSaat = Ekonomi.CevrimdisiSaat;
         public bool otoKaldirma, otoKasa, otoVip;
+        public double insaat = 1;
+        // haftalık etkinlik teması (EtkinlikServisi.Uygula her karede yazar)
+        public double etkVinc = 1, etkGemi = 1, etkDeger = 1, etkTasima = 1, etkTasimaMaliyet = 1, etkVip = 1, etkSog = 1, etkFirtina = 1, etkSogBonus = 1, etkGece = 1;   // inşaat hızı (Seyir Defteri: Şehirler sayfası)
         public double gece = 1;   // Çöl Limanı gece vardiyası: geceleri konteyner değeri ×1,2 (PortlightOyun her karede ayarlar)
     }
 
@@ -50,6 +53,8 @@ namespace Portlight
         public long sonGirisGun = -1; public int seriGun, seriEnIyi, kurtarilabilirSeri;
         public int limanOdulSv = 1;               // ödülü verilmiş son Liman Seviyesi
         public double sonToplam;                  // kazanç sayacı için
+        public List<string> defter = new();       // Seyir Defteri: mühürlenen gemi/kargo/olay girişleri
+        public long ajanBitis;                    // Liman Ajanı (unix sn)
     }
 
     /// Meta katmanı (GDD §7): Liman Seviyesi, franchise + ★, Kalıcı Ağaç, kaptanlar, görevler, başarımlar, giriş serisi.
@@ -284,6 +289,13 @@ namespace Portlight
                 if (t.rol == Rol.Rihtim) c.otoVip = true;
             }
             foreach (var sn in Sinerjiler) if (SinerjiAktif(sn)) c.deger *= 1 + sn.deger;
+            // Seyir Defteri sayfa bonusları (kalıcı)
+            if (Defter.Tamam(M, Defter.Sayfa.Gemi)) c.cevOran += Defter.SayfaBonus * c.cevOran;
+            if (Defter.Tamam(M, Defter.Sayfa.Kargo)) c.vipSans *= 1 + Defter.SayfaBonus;
+            if (Defter.Tamam(M, Defter.Sayfa.Kaptan)) c.deger *= 1 + Defter.SayfaBonus;
+            if (Defter.Tamam(M, Defter.Sayfa.Sehir)) c.insaat *= 1 + Defter.SayfaBonus;
+            if (Defter.Tamam(M, Defter.Sayfa.Olay)) c.kasa *= 1 + Defter.SayfaBonus;
+            if (Defter.HepsiTamam(M)) c.deger *= 1 + Defter.TamBonus;
             c.cevOran = Math.Min(c.cevOran, 0.9);
             v.c = c;
         }

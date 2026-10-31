@@ -26,6 +26,7 @@ namespace Portlight
         public MetaServisi Meta { get; private set; }
         public MonetizeServisi Mon { get; private set; }
         public OfisServisi Ofis { get; private set; }
+        public EtkinlikServisi Etkinlik { get; private set; }
         /// Ofis binasının dünyadaki yeri (rozet ve dokunma için).
         public Vector3? OfisKonum { get; private set; }
         public IReklamSaglayici reklam = new SahteReklam();   // SDK bağlanınca cihazda değiştirilir (M4 adım 5)
@@ -58,6 +59,13 @@ namespace Portlight
             Sim.GemiAyrildi += () => { int i = Sim.sonOlayYer; if (i < gemiler.Count) gemiler[i]?.Ayril(); };
             Olay = new OlayYoneticisi(Sim);
             Ofis = new OfisServisi(Veri, Meta, Sim);
+            Etkinlik = new EtkinlikServisi(Veri, Meta); Etkinlik.Adim(YerelGun());
+            // etkinlik puanları ve Seyir Defteri mühürleri
+            Sim.GemiAyrildi += () => Etkinlik.Ekle(EtkinlikServisi.GemiPuan, Simdi());
+            Sim.GemiBosaldi += o => { if (o.vip) DefterEkle(Defter.Kont("vip")); if (o.sogutmali && o.zamaninda) DefterEkle(Defter.Kont("sog")); };
+            Olay.TeklifGeldi += t => DefterEkle(Defter.Olay(t));
+            Olay.Bildirim += b => { if (b.StartsWith("teh.")) DefterEkle(Defter.Kont("teh")); if (b.StartsWith("acele.basari")) DefterEkle(Defter.Kont("acele")); };
+            Ofis.Bildirim += b => { if (b.StartsWith("soz.tamam")) Etkinlik.Ekle(EtkinlikServisi.SozlesmePuan, Simdi()); if (b.StartsWith("ihale.tamam")) Etkinlik.Ekle(EtkinlikServisi.IhalePuan, Simdi()); };
             Application.targetFrameRate = 60;
 #if !UNITY_EDITOR && (UNITY_IOS || UNITY_ANDROID)
             var iap = new UnityIapMagaza(); magaza = iap;
@@ -88,12 +96,17 @@ namespace Portlight
         void Update()
         {
             float dt = Time.deltaTime;
-            long unix = Simdi(); Mon.Adim(unix, YerelGun()); Olay.havaKorumasi = Mon.HavaKorumasi(unix);
-            Veri.c.gece = Ekonomi.Sehir(Veri).gece && gun && (gun.Saat >= 20 || gun.Saat < 6) ? 1.2 : 1;
+            long unix = Simdi(); Mon.Adim(unix, YerelGun()); Etkinlik.Adim(YerelGun()); Etkinlik.Uygula(Veri.c); Olay.havaKorumasi = Mon.HavaKorumasi(unix);
+            // zaman çarpanı: Çöl Limanı gece vardiyası ×1,2 ve her yerde Altın Saat (yerel 18-19) ×1,5
+            float saat = gun ? gun.Saat : (float)DateTime.Now.TimeOfDay.TotalHours; bool altin = saat >= 18 && saat < 19;
+            bool geceSaat = saat >= 20 || saat < 6;
+            Veri.c.gece = (Ekonomi.Sehir(Veri).gece && geceSaat ? 1.2 : 1) * (geceSaat ? Veri.c.etkGece : 1) * (altin ? AltinSaatCarpan : 1);
+            if (altin && !altinSaat && Veri.ftue >= 5) { arayuz?.Yazi(Dil.T("altin.basladi"), new Color(0.77f, 0.57f, 0.24f)); Rehber("altinsaat"); }
+            altinSaat = altin;
             Sim.Adim(dt); Olay.aktif = Veri.ftue >= 5; Olay.Adim(dt); Meta.Adim(); Ofis.Adim(dt);
             rehberT -= dt; if (rehberT <= 0) { rehberT = 1; RehberKontrol(); }
             OtoIsler(dt); admob?.Adim();
-            GemiGuncelle(dt); VincGuncelle(dt); TasimaGuncelle(dt); SehirGuncelle(dt); IsciGuncelle(dt); TekneGuncelle(dt);
+            GemiGuncelle(dt); InsaatGorselGuncelle(); VincGuncelle(dt); TasimaGuncelle(dt); SehirGuncelle(dt); IsciGuncelle(dt); TekneGuncelle(dt);
             sahaGorselT -= dt; if (sahaGorselT <= 0) { sahaGorselT = 0.2f; SahaGorsel(); }
             kayitT += dt; if (kayitT > 5) { kayitT = 0; Kaydet(); }
             gunT += dt; if (gunT > 30) { gunT = 0; GunKontrol(); }   // gece yarısını geçen oturum
@@ -105,8 +118,8 @@ namespace Portlight
         public double KasaTopla() { var k = Sim.KasaTopla(); if (k > 0) { Meta.Say(Sayac.KasaTopla, 1); Haptik.Oynat(Haptik.Tur.Hafif); arayuz?.Yazi($"+${Ekonomi.Sayi(k)}", new Color(0.25f, 0.55f, 0.4f)); arayuz?.KasaToplandi(); FtueIlerle(1); } return k; }
         public bool kaldirmaDenendi;
         /// Mükemmel kaldırma: oyuncu doğru anda dokunursa bu gemi %20 hızlı boşalır.
-        public void KaldirmaSonuc(bool basarili) { kaldirmaDenendi = true; if (basarili) { Sim.kaldirmaBonus = 1.2; Meta.Say(Sayac.Kaldirma, 1); if (!Veri.c.otoKaldirma) { Haptik.Oynat(Haptik.Tur.Orta); arayuz?.KaldirmaParla(); Camera.main?.GetComponent<KameraKontrol>()?.Sars(0.06f, 0.15f); } } arayuz?.Yazi(Dil.T(basarili ? "kaldir.mukemmel" : "kaldir.kacti"), basarili ? new Color(0.25f, 0.55f, 0.4f) : new Color(0.45f, 0.45f, 0.5f)); if (FtueIlerle(3)) Olay.TeklifEt(OlayYoneticisi.Tur.Vip); }
-        public void OlaySec(bool evet) { Haptik.Oynat(Haptik.Tur.Sert); Olay.Sec(evet); FtueIlerle(4); }
+        public void KaldirmaSonuc(bool basarili) { kaldirmaDenendi = true; if (basarili) { Sim.kaldirmaBonus = 1.2; Meta.Say(Sayac.Kaldirma, 1); Etkinlik.Ekle(EtkinlikServisi.KaldirmaPuan, Simdi()); if (!Veri.c.otoKaldirma) { Haptik.Oynat(Haptik.Tur.Orta); arayuz?.KaldirmaParla(); Camera.main?.GetComponent<KameraKontrol>()?.Sars(0.06f, 0.15f); } } arayuz?.Yazi(Dil.T(basarili ? "kaldir.mukemmel" : "kaldir.kacti"), basarili ? new Color(0.25f, 0.55f, 0.4f) : new Color(0.45f, 0.45f, 0.5f)); if (FtueIlerle(3)) Olay.TeklifEt(OlayYoneticisi.Tur.Vip); }
+        public void OlaySec(bool evet) { Haptik.Oynat(Haptik.Tur.Sert); Olay.Sec(evet); Etkinlik.Karar(Simdi()); FtueIlerle(4); }
         /// İlk 10 dakika: beklenen adım tamamlandıysa bir sonrakine geçer.
         public bool FtueIlerle(int adim) { if (Veri.ftue != adim) return false; Veri.ftue++; Kaydet(); return true; }
         Gemi OdakGemi => Sim.odak < gemiler.Count ? gemiler[Sim.odak] : null;
@@ -145,6 +158,8 @@ namespace Portlight
                 if (!Mon.OdulVer(yer, tutar)) return;
                 if (yer == Reklam.HavaRaporu) Olay.HavayiTemizle();
                 if (yer == Reklam.Insaat) Sim.InsaatIlerle(1800);
+                if (yer == Reklam.Ajan) Veri.meta.ajanBitis = Math.Max(Veri.meta.ajanBitis, Simdi()) + Defter.AjanSure;
+                if (yer == Reklam.CiftPuan) Etkinlik.CiftBaslat(Simdi());
                 if (yer == Reklam.VipAninda) { Olay.Sec(true); Sim.kuyruk = Math.Max(Sim.kuyruk, 1); Sim.gemiSayac = 0; }
                 Kaydet(); sonra?.Invoke();
             }
@@ -170,7 +185,9 @@ namespace Portlight
             if (c.otoKasa && Veri.ftue >= 5) { otoKasaT += dt; if (otoKasaT > 20) { otoKasaT = 0; var k = Sim.KasaTopla(); if (k > 0) Meta.Say(Sayac.KasaTopla, 1); } }
         }
         // ------------------------------------------------------------ konuşan rehber (kilometre taşları; her biri bir kez)
-        float rehberT = 2;
+        float rehberT = 2; bool altinSaat;
+        public const double AltinSaatCarpan = 1.5;
+        public bool AltinSaat => altinSaat;
         public void Rehber(string anahtar) => arayuz?.Konus(anahtar);
         void RehberKontrol()
         {
@@ -185,6 +202,16 @@ namespace Portlight
             if (Ekonomi.HazirIskele(Veri) >= 2) Rehber("iskelekart");
             if (Meta.FranchiseAcik) Rehber("franchise");
             if (Veri.meta.sehir > 0) Rehber("sehir." + Veri.meta.sehir);
+        }
+        // ------------------------------------------------------------ Seyir Defteri
+        public bool AjanAktif => Simdi() < Veri.meta.ajanBitis;
+        public bool AjanElmasla() { if (Veri.meta.elmas < Defter.AjanElmas) return false; Veri.meta.elmas -= Defter.AjanElmas; Veri.meta.ajanBitis = Math.Max(Veri.meta.ajanBitis, Simdi()) + Defter.AjanSure; Kaydet(); return true; }
+        /// Girişi mühürler; yeni ise bildirir, sayfa tamamlandıysa çarpanları yeniler.
+        public void DefterEkle(string k)
+        {
+            if (!Defter.Ekle(Veri.meta, k)) return;
+            if (Veri.ftue >= 5) { arayuz?.Yazi(Dil.T("defter.eklendi", arayuz.DefterAd(k)), new Color(0.37f, 0.54f, 0.45f)); Haptik.Oynat(Haptik.Tur.Hafif); }
+            for (int s = 0; s < 5; s++) if (Defter.Tamam(Veri.meta, (Defter.Sayfa)s) && Defter.Girisler((Defter.Sayfa)s).Contains(k)) { Meta.Hesapla(); arayuz?.Yazi(Dil.T("defter.sayfa", Dil.T("defter.s." + s)), new Color(0.77f, 0.57f, 0.24f)); }
         }
         public static long YerelGun() { var n = DateTimeOffset.Now; return (n.ToUnixTimeSeconds() + (long)n.Offset.TotalSeconds) / 86400; }
         float gunT;
@@ -207,6 +234,7 @@ namespace Portlight
         {
             var sn = Simdi() - Veri.sonKayitUnix; if (sn < 60 || Veri.sonKayitUnix == 0) return;
             Sim.InsaatIlerle(sn);   // inşaat çevrimdışında da sürer
+            Etkinlik.Ekle(Math.Min(sn, Veri.c.cevSaat * 3600) / Ekonomi.GemiAralikV(Veri) * EtkinlikServisi.CevrimdisiGemiOran, Simdi());
             Ofis.CevrimdisiIlerle(sn);
             var k = Ekonomi.CevrimdisiKazanc(Veri, sn); if (k < 1) return;
             Veri.kasa += k; Veri.toplam += k; arayuz?.CevrimdisiGoster(k, sn);
@@ -245,7 +273,10 @@ namespace Portlight
             // çeşitlilik: açılmış sınıflardan biri (çoğunlukla en büyüğü), rastgele gövde ve bant rengi
             int s = sinif > 0 && r.NextDouble() < 0.3 ? r.Next(0, sinif) : sinif;
             var renk = new Dictionary<string, string> { ["govde"] = Sec(GemiGovde), ["serit"] = Sec(GemiSerit) };
+            // Liman Ajanı: görülmemiş bir sınıf/renk gelmeye 3 kat yatkın
+            if (AjanAktif && r.NextDouble() < 0.75 && Defter.EksikGemi(Veri.meta, sinif, r) is { } eksik) { s = eksik.Item1; renk["govde"] = eksik.Item2; }
             if (renk["govde"] == renk["serit"]) renk["serit"] = "beyaz";
+            DefterEkle(Defter.Gemi(s, renk["govde"]));
             int yer = Sim.sonOlayYer; float z = 0.45f + SinifW[s] / 2f, y = -0.6f, xHedef = IskeleX(yer), x0 = xHedef - 40;
             var go = katalog.Uret(SinifModel[s], dinamik, new Vector3(x0, y, 12), 0, renk);
             var g = new Gemi { go = go, x0 = x0, xHedef = xHedef, z = z, y = y, durum = 0, L = SinifL[s], yer = yer };
@@ -334,7 +365,7 @@ namespace Portlight
                     case 0: // gemiye git
                         if (d.zGemi == 0) d.zGemi = GemiZ(d.yer) - VincZ + (float)(r.NextDouble() - 0.5) * 0.9f;
                         lp.z = Mathf.SmoothStep(ArabaZRihtim, d.zGemi, Mathf.Clamp01(d.t));
-                        if (d.t >= 1) { d.faz = 1; d.t = 0; d.yuk = katalog.Uret(KonteynerTipi(), a, new Vector3(0, -2.33f - 0.52f, 0), 0, new Dictionary<string, string> { ["govde"] = Sec(Kont) }); }
+                        if (d.t >= 1) { d.faz = 1; d.t = 0; var kt = KonteynerTipi(); DefterEkle(Defter.Kont(kt)); d.yuk = katalog.Uret(kt, a, new Vector3(0, -2.33f - 0.52f, 0), 0, new Dictionary<string, string> { ["govde"] = Sec(Kont) }); }
                         break;
                     case 1: // kaldır (kısa bekleme)
                         if (d.t >= 1) { d.faz = 2; d.t = 0; }
@@ -462,12 +493,52 @@ namespace Portlight
             float xc = IskeleX(i) - 0.6f;
             var g = GameObject.CreatePrimitive(PrimitiveType.Cube); Destroy(g.GetComponent<Collider>()); g.transform.SetParent(kok, false);
             g.transform.localPosition = new Vector3(xc - 1, -0.45f, -5f); g.transform.localScale = new Vector3(20, 0.6f, 8); g.GetComponent<MeshRenderer>().sharedMaterial = katalog.Malzeme("kum");
-            for (int k = 0; k < 4; k++) katalog.Uret("Rihtim", kok, new Vector3(xc - 2 - 2f * k, 0, -1), 0);
+            // ilerlemeyle beliren rıhtım parçaları ve yükselen iskele kirişleri (InsaatGorselGuncelle)
+            santiyeParca.Clear(); santiyeKiris.Clear();
+            for (int k = 0; k < 10; k++) { var r = katalog.Uret("Rihtim", kok, new Vector3(xc - 2 - 2f * k, 0, -1), 0).transform; r.localScale = new Vector3(1, 0.001f, 1); santiyeParca.Add(r); }
+            for (int k = 0; k < 6; k++)
+            {
+                var g2 = GameObject.CreatePrimitive(PrimitiveType.Cube); Destroy(g2.GetComponent<Collider>()); g2.transform.SetParent(kok, false);
+                g2.transform.localPosition = new Vector3(xc - 3 - 3.2f * k, 0, -1.4f); g2.transform.localScale = new Vector3(0.14f, 0.001f, 0.14f);
+                g2.GetComponent<MeshRenderer>().sharedMaterial = katalog.Malzeme(k % 2 == 0 ? "okra" : "celik"); santiyeKiris.Add(g2.transform);
+            }
             katalog.Uret("MobilVinc", kok, new Vector3(xc - 9, 0, -2.5f), 200, new Dictionary<string, string> { ["govde"] = "okra" });
             foreach (var x in new[] { -11f, -14f, -17f }) katalog.Uret("Samandira", kok, new Vector3(xc + x, -0.42f, 0.6f), 0, new Dictionary<string, string> { ["govde"] = "okra" });
             for (int k = 0; k < 3; k++) katalog.Uret("Konteyner", kok, new Vector3(xc - 14, k * 0.52f, -6f), 0, new Dictionary<string, string> { ["govde"] = "okra" });
             DokunmaAlani(kok, i, new Vector3(xc - 1, 0.3f, -3.5f), new Vector3(20, 1.2f, 7));
         }
+        readonly List<Transform> santiyeParca = new(), santiyeKiris = new();
+        Transform dalIskele; int dalIskeleYer = -1, insaatAsama = -1;
+        /// İnşaat ilerlemesi dünyada: yeni iskelede rıhtım parçaları sırayla yükselir ve kirişler boylanır;
+        /// dal yükseltmesinde iskelenin vinç hattında ilerlemeyle uzayan bir iskele kulesi durur.
+        void InsaatGorselGuncelle()
+        {
+            int yer = Veri.insaatYer; float p = yer >= 0 && Veri.insaatToplam > 0 ? Mathf.Clamp01(1 - (float)(Veri.insaatKalan / Veri.insaatToplam)) : 0;
+            // aşama geçişi (temel → kirişler → üst yapı): toz bulutu
+            int asama = yer >= 0 ? Mathf.Min(2, (int)(p * 3)) : -1;
+            if (asama > insaatAsama && insaatAsama >= 0 && yer >= 0) TozBulutu(new Vector3(IskeleX(yer) - (Veri.insaatDal == Ekonomi.DalYeni ? 8 : 6.4f), 0.4f, -2), 18, new Color(0.86f, 0.8f, 0.72f, 0.5f), 0.7f);
+            insaatAsama = asama;
+            if (yer >= 0 && Veri.insaatDal == Ekonomi.DalYeni)
+            {
+                for (int k = 0; k < santiyeParca.Count; k++) { var t = santiyeParca[k]; if (!t) continue; float u = Mathf.Clamp01(p * santiyeParca.Count - k); t.localScale = new Vector3(1, Mathf.Max(0.001f, u), 1); }
+                for (int k = 0; k < santiyeKiris.Count; k++) { var t = santiyeKiris[k]; if (!t) continue; float h = 0.2f + 4.5f * Mathf.Clamp01(p * 1.4f - k * 0.08f); t.localScale = new Vector3(0.14f, h, 0.14f); t.localPosition = new Vector3(t.localPosition.x, h / 2, t.localPosition.z); }
+            }
+            bool dalVar = yer >= 0 && Veri.insaatDal != Ekonomi.DalYeni;
+            if (dalVar && (dalIskele == null || dalIskeleYer != yer))
+            {
+                if (dalIskele) Destroy(dalIskele.gameObject);
+                dalIskele = new GameObject("DalIskele").transform; dalIskele.SetParent(transform.parent, false); dalIskeleYer = yer;
+                dalIskele.localPosition = new Vector3(IskeleX(yer) - 6.8f, 0, -1.6f);
+                for (int k = 0; k < 4; k++)
+                {
+                    var g = GameObject.CreatePrimitive(PrimitiveType.Cube); Destroy(g.GetComponent<Collider>()); g.transform.SetParent(dalIskele, false);
+                    g.transform.localPosition = new Vector3(k % 2 * 0.9f, 0, k / 2 * 0.9f); g.GetComponent<MeshRenderer>().sharedMaterial = katalog.Malzeme("okra");
+                }
+            }
+            if (!dalVar && dalIskele) { Destroy(dalIskele.gameObject); dalIskele = null; dalIskeleYer = -1; }
+            if (dalIskele) foreach (Transform c in dalIskele) { float h = 0.3f + 4f * p; c.localScale = new Vector3(0.12f, h, 0.12f); c.localPosition = new Vector3(c.localPosition.x, h / 2, c.localPosition.z); }
+        }
+
         void InsaatBitti(int yer, int dal)
         {
             Haptik.Oynat(Haptik.Tur.Basari);

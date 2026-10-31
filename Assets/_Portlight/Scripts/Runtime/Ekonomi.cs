@@ -14,7 +14,7 @@ namespace Portlight
         public const double MaliyetBuyume = 1.17;
 
         public static double Maliyet(Birim b, int seviye, double sehirMaliyet = 1) => Math.Ceiling(TabanMaliyet[(int)b] * Math.Pow(MaliyetBuyume, seviye - 1) * (1 + Math.Floor(seviye / 25.0) * 1.5) * sehirMaliyet);
-        public static double Maliyet(LimanVerisi v, Birim b) => Maliyet(b, v.Seviye(b), v.c.sehirMaliyet);
+        public static double Maliyet(LimanVerisi v, Birim b) => Maliyet(b, v.Seviye(b), v.c.sehirMaliyet * (b == Birim.Tasima ? v.c.etkTasimaMaliyet : 1));
         static double Kilometre(int sv) => Math.Pow(2, Math.Floor(sv / 25.0));
 
         /// İki gemi arası bekleme (sn).
@@ -30,7 +30,7 @@ namespace Portlight
         /// Taşıma hızı (konteyner/sn).
         public static double TasimaHiz(int sv) => 0.3 * (1 + 0.18 * (sv - 1)) * Kilometre(sv);
         /// Konteyner başına gelir: rıhtım/gemi sınıfıyla büyür; saha seviyesi katma değerli hizmet bonusu verir (+%8/sv).
-        public static double KonteynerDeger(LimanVerisi v) => 2.5 * Math.Pow(1.12, v.rihtim - 1) * (1 + 0.35 * GemiSinifi(v.rihtim)) * SahaBonus(v.saha) * v.c.deger * v.c.sehirDeger * v.c.gecici * v.c.gece;
+        public static double KonteynerDeger(LimanVerisi v) => 2.5 * Math.Pow(1.12, v.rihtim - 1) * (1 + 0.35 * GemiSinifi(v.rihtim)) * SahaBonus(v.saha) * v.c.deger * v.c.sehirDeger * v.c.gecici * v.c.gece * v.c.etkDeger;
         public static double SahaBonus(int sahaSv) => 1 + 0.08 * (sahaSv - 1);
         public const double GelisSure = 6, AyrilisSure = 4;   // görsel yanaşma/ayrılma süreleri (sn)
         public const double CevrimdisiOran = 0.6, CevrimdisiSaat = 4;
@@ -38,9 +38,9 @@ namespace Portlight
         /// Gemi tarafının arz hızı (konteyner/sn). Gemiler boşaltma sürerken açıkta sıraya girer (en fazla 2),
         /// bu yüzden arz yalnızca geliş sıklığı + yanaşma/ayrılma süresi ve gemi kapasitesine bağlıdır.
         /// Her iskele bağımsız bir yanaşma yeridir: arz iskele sayısıyla çarpılır.
-        public static double GemiArz(LimanVerisi v) => IskeleArz(v) * GemiKapasite(v.rihtim) / (GemiAralik(v.rihtim) / v.c.hiz[0] + (GelisSure + AyrilisSure) * PalamarCarpan(v));
+        public static double GemiArz(LimanVerisi v) => IskeleArz(v) * GemiKapasite(v.rihtim) / (GemiAralik(v.rihtim) / v.c.hiz[0] / v.c.etkGemi + (GelisSure + AyrilisSure) * PalamarCarpan(v));
         // meta çarpanlarıyla (kaptan, ağaç) birim hızları; gemi aralığı limana gelen tüm gemiler için (iskele sayısına bölünür)
-        public static double GemiAralikV(LimanVerisi v) => GemiAralik(v.rihtim) / v.c.hiz[0] / IskeleArz(v);
+        public static double GemiAralikV(LimanVerisi v) => GemiAralik(v.rihtim) / v.c.hiz[0] / v.c.etkGemi / IskeleArz(v);
 
         // ---- iskeleler (yan yana yanaşma yerleri): şehir 1'de 3, şehir 2'de 4, sonrasında 5
         /// n. iskeleyi kurmak için gereken rıhtım seviyesi.
@@ -66,7 +66,7 @@ namespace Portlight
         public static double PalamarCarpan(LimanVerisi v) => Ort(v, k => PalamarEtki[k.palamar - 1]);
         public static double DogrudanOran(LimanVerisi v) => Ort(v, k => DogrudanEtki[k.dogrudan - 1]);
         public static int DalSv(LimanVerisi v, int yer, int dal) { var k = IskeleK(v, yer); return dal == 0 ? k.ray : dal == 1 ? k.palamar : k.dogrudan; }
-        public static double InsaatSure(LimanVerisi v, int yer, int dal) => dal == DalYeni ? YeniSure[Math.Min(yer, YeniSure.Length - 1)] : (DalSv(v, yer, dal) + 1 == 2 ? 90 : 900) * (1 + yer);
+        public static double InsaatSure(LimanVerisi v, int yer, int dal) => (dal == DalYeni ? YeniSure[Math.Min(yer, YeniSure.Length - 1)] : (DalSv(v, yer, dal) + 1 == 2 ? 90 : 900) * (1 + yer)) / v.c.insaat;
         public static double DalMaliyet(LimanVerisi v, int yer, int dal) => Math.Ceiling(Maliyet(Birim.Rihtim, Math.Max(v.rihtim, IskeleEsik[Math.Min(yer + 1, IskeleEsik.Length - 1)]), v.c.sehirMaliyet) * (DalSv(v, yer, dal) + 1 == 2 ? 0.5 : 2));
         /// Hemen bitir: 1 dk'ya kadar 1 💎, sonra her başlayan 10 dk için 3 💎.
         public static int HizlandirElmas(double kalanSn) => kalanSn <= 60 ? 1 : (int)Math.Ceiling(kalanSn / 600) * 3;
@@ -82,10 +82,10 @@ namespace Portlight
         public static double IskeleMaliyet(LimanVerisi v) => Math.Ceiling(Maliyet(Birim.Rihtim, IskeleGerekenSv(v), v.c.sehirMaliyet) * IskeleCarpan);
         public static double VincHizV(LimanVerisi v) => VincHizTaban(v) * RayCarpan(v);
         /// İskele vinç rayı olmadan (simülasyon her iskeleyi kendi rayıyla çarpar).
-        public static double VincHizTaban(LimanVerisi v) => VincHiz(v.vinc) * v.c.hiz[1];
+        public static double VincHizTaban(LimanVerisi v) => VincHiz(v.vinc) * v.c.hiz[1] * v.c.etkVinc;
         /// Doğrudan yükleme sahaya uğramadan kasaya gittiği için taşıma halkası o kadar rahatlar.
         public static double TasimaEtkin(LimanVerisi v) => TasimaHizV(v) / (1 - DogrudanOran(v));
-        public static double TasimaHizV(LimanVerisi v) => TasimaHiz(v.tasima) * v.c.hiz[3];
+        public static double TasimaHizV(LimanVerisi v) => TasimaHiz(v.tasima) * v.c.hiz[3] * v.c.etkTasima;
         /// Kararlı durumda limanın verimi (konteyner/sn) = zincirin en yavaş halkası.
         public static double Verim(LimanVerisi v) => Math.Min(GemiArz(v), Math.Min(VincHizV(v), TasimaEtkin(v)));
         public static double GelirSn(LimanVerisi v) => Verim(v) * KonteynerDeger(v);
@@ -131,21 +131,22 @@ namespace Portlight
         public MetaVerisi meta = new();
         public MagazaVerisi magaza = new();
         public OfisVerisi ofis = new();
+        public EtkinlikVerisi etkinlik = new();
         public List<string> rehber = new();   // gösterilmiş rehber konuşmaları
         [NonSerialized] public Carpan c = new();   // MetaServisi.Hesapla doldurur
         /// Eski/eksik kaydı tamamlar (JsonUtility eksik alanları boş bırakabilir).
         public void Gocu()
         {
-            meta ??= new MetaVerisi(); c ??= new Carpan(); magaza ??= new MagazaVerisi(); ofis ??= new OfisVerisi(); rehber ??= new(); if (iskele < 1) iskele = 1;
+            meta ??= new MetaVerisi(); c ??= new Carpan(); magaza ??= new MagazaVerisi(); ofis ??= new OfisVerisi(); etkinlik ??= new EtkinlikVerisi(); rehber ??= new(); if (iskele < 1) iskele = 1;
             iskeleler ??= new(); while (iskeleler.Count < iskele) iskeleler.Add(new IskeleKayit());
-            if (magaza.reklamSayac == null || magaza.reklamSayac.Length < 7) magaza.reklamSayac = Boyut(magaza.reklamSayac, 7, 0);
+            if (magaza.reklamSayac == null || magaza.reklamSayac.Length < 9) magaza.reklamSayac = Boyut(magaza.reklamSayac, 9, 0);
             magaza.alinanlar ??= new(); magaza.kozmetik ??= new(); magaza.islemler ??= new();
             var m = meta;
             if (m.agac == null || m.agac.Length < 7) m.agac = Boyut(m.agac, 7, 0);
             if (m.atama == null || m.atama.Length < 5) m.atama = Boyut(m.atama, 5, -1);
             if (m.sayac == null || m.sayac.Length < 8) { var a = new double[8]; m.sayac?.CopyTo(a, 0); m.sayac = a; }
             if (m.basarim == null || m.basarim.Length < 8) m.basarim = Boyut(m.basarim, 8, 0);
-            m.kaptanlar ??= new(); m.gunluk ??= new(); m.haftalik ??= new();
+            m.kaptanlar ??= new(); m.gunluk ??= new(); m.haftalik ??= new(); m.defter ??= new();
             if (m.limanOdulSv < 1) m.limanOdulSv = 1;
             if (surum < 2) { m.limanOdulSv = MetaServisi.LimanSeviye(this); surum = 2; }   // eski kayıtta geçmiş seviye ödülleri tekrar verilmez
         }
@@ -237,7 +238,7 @@ namespace Portlight
                             var o = new GemiOzet { vip = y.vip, sogutmali = y.sogutmali, zamaninda = y.yanasmaSure <= SogutmaliLimit };
                             double temel = y.gemiKapasite * Ekonomi.KonteynerDeger(v);
                             if (y.vip) o.bonus += temel * VipEkCarpan * v.c.vip;
-                            if (y.sogutmali && o.zamaninda) o.bonus += temel * SogutmaliEkCarpan * v.c.sogutmali;
+                            if (y.sogutmali && o.zamaninda) o.bonus += temel * SogutmaliEkCarpan * v.c.sogutmali * v.c.etkSogBonus;
                             if (o.bonus > 0) { v.kasa += o.bonus; v.toplam += o.bonus; }
                             if (y.vip || y.sogutmali) GemiBosaldi?.Invoke(o);
                             y.vip = y.sogutmali = false;

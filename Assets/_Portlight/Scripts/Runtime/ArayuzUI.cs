@@ -27,7 +27,7 @@ namespace Portlight
         PortlightOyun Oyun => PortlightOyun.Ornek;
 
         void Awake() => Kur();
-        void Start() { if (Oyun?.Ofis != null) Oyun.Ofis.Bildirim += Bildirim; if (Oyun?.Olay != null) Oyun.Olay.Bildirim += Bildirim; if (Oyun?.Meta != null) Oyun.Meta.Bildirim += Bildirim; if (Oyun?.Mon != null) Oyun.Mon.Bildirim += Bildirim; }
+        void Start() { if (Oyun?.Etkinlik != null) Oyun.Etkinlik.Bildirim += Bildirim; if (Oyun?.Ofis != null) Oyun.Ofis.Bildirim += Bildirim; if (Oyun?.Olay != null) Oyun.Olay.Bildirim += Bildirim; if (Oyun?.Meta != null) Oyun.Meta.Bildirim += Bildirim; if (Oyun?.Mon != null) Oyun.Mon.Bildirim += Bildirim; }
 
         void Kur()
         {
@@ -104,7 +104,7 @@ namespace Portlight
             if (Oyun == null) return;
             var v = Oyun.Veri; var s = Oyun.Sim;
             para.text = "$" + Ekonomi.Sayi(v.para);
-            gelir.text = $"{Ekonomi.Sayi(Ekonomi.GelirSn(v))}{Dil.T("sn")}  ·  {Dil.T("sinif." + Ekonomi.GemiSinifi(v.rihtim))}";
+            gelir.text = $"{Ekonomi.Sayi(Ekonomi.GelirSn(v))}{Dil.T("sn")}  ·  {(Oyun.AltinSaat ? Dil.T("altin.etiket") : Dil.T("sinif." + Ekonomi.GemiSinifi(v.rihtim)))}";
             if (Oyun.gun) { var hh = Oyun.gun.Saat; saat.text = $"{(int)hh:00}:{(int)((hh % 1) * 60):00}"; }
             kasaYazi.text = v.kasa >= 1 ? Dil.T("kasa.dolu", Ekonomi.Sayi(v.kasa)) : Dil.T("kasa.bos");
             kasaBtn.interactable = v.kasa >= 1;
@@ -195,7 +195,7 @@ namespace Portlight
         }
         void Bildirim(string m)
         {
-            var p = m.Split('|'); var metin = p.Length > 1 ? Dil.T(p[0], p[1]) : Dil.T(p[0]);
+            var p = m.Split('|'); var metin = p[0] == "etk.yeni" ? Dil.T("etk.yeni", Dil.T("etk.ad." + p[1])) : p.Length > 1 ? Dil.T(p[0], p[1]) : Dil.T(p[0]);
             Yazi(metin, p[0].StartsWith("vip") || p[0].StartsWith("fr.") ? Altin : p[0] == "sog.basari" ? Buz : p[0].StartsWith("kap.") || p[0].StartsWith("sv.") ? Terra : Komur);
         }
 

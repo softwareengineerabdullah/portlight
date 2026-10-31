@@ -13,5 +13,7 @@
     <Compile Include="../../Assets/_Portlight/Scripts/Runtime/Meta.cs" />
     <Compile Include="../../Assets/_Portlight/Scripts/Runtime/Monetizasyon.cs" />
     <Compile Include="../../Assets/_Portlight/Scripts/Runtime/Ofis.cs" />
+    <Compile Include="../../Assets/_Portlight/Scripts/Runtime/Defter.cs" />
+    <Compile Include="../../Assets/_Portlight/Scripts/Runtime/Etkinlik.cs" />
   </ItemGroup>
 </Project>

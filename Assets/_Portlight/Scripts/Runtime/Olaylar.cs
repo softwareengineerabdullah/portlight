@@ -76,10 +76,10 @@ namespace Portlight
             var v = sim.v; var sehir = MetaServisi.Sehirler[Math.Min(v.meta?.sehir ?? 0, MetaServisi.Sehirler.Length - 1)];
             sayac = (240 + r.NextDouble() * 120) / Math.Max(1, Math.Sqrt(v.c.vipSans));
             // ağırlıklı seçim: VIP şansı (ağaç/kaptan) ve şehrin mekaniği (fiyort: sık soğutmalı + sis)
-            var secenek = new System.Collections.Generic.List<(Tur, double)> { (Tur.Vip, (v.ofis?.vipYasak ?? 0) > 0 ? 0 : v.c.vipSans * (sehir.gece && v.c.gece > 1 ? 3 : 1)) };
-            if (v.rihtim >= 2 || v.meta?.sehir > 0) secenek.Add((Tur.Sogutmali, sehir.sogutmaliAgirlik));
-            if (v.rihtim >= 3 && FirtinaKalan <= 0 && !havaKorumasi) secenek.Add((Tur.Firtina, sehir.firtinaAgirlik));
-            if (sehir.sisAgirlik > 0 && SisKalan <= 0 && !havaKorumasi) secenek.Add((Tur.Sis, sehir.sisAgirlik));
+            var secenek = new System.Collections.Generic.List<(Tur, double)> { (Tur.Vip, (v.ofis?.vipYasak ?? 0) > 0 ? 0 : v.c.vipSans * v.c.etkVip * (sehir.gece && v.c.gece > 1 ? 3 : 1)) };
+            if (v.rihtim >= 2 || v.meta?.sehir > 0) secenek.Add((Tur.Sogutmali, sehir.sogutmaliAgirlik * v.c.etkSog));
+            if (v.rihtim >= 3 && FirtinaKalan <= 0 && !havaKorumasi) secenek.Add((Tur.Firtina, sehir.firtinaAgirlik * v.c.etkFirtina));
+            if (sehir.sisAgirlik > 0 && SisKalan <= 0 && !havaKorumasi) secenek.Add((Tur.Sis, sehir.sisAgirlik * v.c.etkFirtina));
             if (v.rihtim >= 4 && GecikmeKalan <= 0 && !havaKorumasi) secenek.Add((Tur.Gecikme, 0.8));
             if (v.tasima >= 5 && GumrukKalan <= 0) secenek.Add((Tur.Gumruk, 0.7 * sehir.gumrukAgirlik));
             if (sehir.tehlikeliAgirlik > 0 && TehlikeliKalan <= 0) secenek.Add((Tur.Tehlikeli, sehir.tehlikeliAgirlik));

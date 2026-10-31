@@ -79,7 +79,7 @@ namespace Portlight
         }
         int HazirSayisi()
         {
-            var m = Meta; var d = Oyun.Veri.meta; int n = m.HazirBasarimSayisi() + (m.BonusHazir ? 1 : 0) + (m.FranchiseAcik ? 1 : 0);
+            var m = Meta; var d = Oyun.Veri.meta; int n = m.HazirBasarimSayisi() + (m.BonusHazir ? 1 : 0) + (m.FranchiseAcik ? 1 : 0) + Oyun.Etkinlik.Hazir;
             foreach (var g in d.gunluk) if (!g.alindi && m.Tamam(g)) n++;
             foreach (var g in d.haftalik) if (!g.alindi && m.Tamam(g)) n++;
             return n;
@@ -92,7 +92,7 @@ namespace Portlight
         {
             panelT = 0.5f;
             for (int i = icerik.childCount - 1; i >= 0; i--) Destroy(icerik.GetChild(i).gameObject);
-            switch (sekme) { case 0: GorevSekme(); break; case 1: BasarimSekme(); break; case 2: KaptanSekme(); break; case 3: FranchiseSekme(); break; case 4: SezonSekme(); break; case 6: OfisSekme(); break; default: MagazaSekme(); break; }
+            switch (sekme) { case 0: GorevSekme(); break; case 1: BasarimSekme(); break; case 2: KaptanSekme(); break; case 3: FranchiseSekme(); break; case 4: SezonSekme(); break; case 6: OfisSekme(); break; case 7: DefterSekme(); break; default: MagazaSekme(); break; }
             for (int i = 0; i < 7; i++) sekmeArka[i].color = i == sekme ? Terra : Pasif;
         }
 
@@ -100,6 +100,7 @@ namespace Portlight
         void GorevSekme()
         {
             var m = Meta; var d = Oyun.Veri.meta; float y = 0;
+            EtkinlikKart(ref y);
             var s = Satir(ref y, 110);
             Metin(s, "Seri", Dil.T("giris.seri", (d.seriGun - 1) % MetaServisi.SeriDongu + 1, MetaServisi.SeriDongu), 36, Komur, TextAnchor.MiddleLeft, new Vector2(32, -20), new Vector2(700, 70), true);
             if (Mon.Uygun(Reklam.SeriKoruma))
@@ -142,6 +143,9 @@ namespace Portlight
         void KaptanSekme()
         {
             var m = Meta; var d = Oyun.Veri.meta; float y = 0;
+            var df = Satir(ref y, 96); int dv = 0, dt = 0; for (int s = 0; s < 5; s++) { dv += Defter.Sayi(d, (Defter.Sayfa)s); dt += Defter.Toplam((Defter.Sayfa)s); }
+            Metin(df, "D", Dil.T("defter.durum", dv, dt), 28, Komur, TextAnchor.MiddleLeft, new Vector2(32, -18), new Vector2(600, 60), true);
+            Dugme(df, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-380, -36), new Vector2(-24, 36), Dil.T("defter.ac"), true, () => { sekme = 7; PanelYenile(); }, Komur);
             for (int rol = 0; rol < 5; rol++)
             {
                 var s = Satir(ref y, 170); var r = (Rol)rol; int id = m.Atanan(r);
