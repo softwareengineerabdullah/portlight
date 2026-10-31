@@ -11,9 +11,12 @@ namespace Portlight
         static readonly Color Mor = Hex("#8A6FB0"), SatirRenk = new Color(0.94f, 0.92f, 0.89f, 1f);
         static readonly Color[] NadirRenk = { Hex("#8E8A84"), Hex("#5E9CC2"), Hex("#8A6FB0"), Hex("#D9A441") };
         RectTransform metaSerit, svDolu, panel, icerik; Text svYazi, elmasYazi, yildizYazi, rozetYazi; GameObject rozet, giris;
-        readonly Image[] sekmeArka = new Image[4];
+        readonly Image[] sekmeArka = new Image[6];
+        RectTransform yatirimci; Text yatirimciYazi;
         int sekme, frOnay = -1; float panelT;
         MetaServisi Meta => Oyun?.Meta;
+        MonetizeServisi Mon => Oyun?.Mon;
+        long Unix => PortlightOyun.Simdi();
 
         void MetaKur()
         {
@@ -34,15 +37,20 @@ namespace Portlight
             var ic = Kutu(panel, "Ic", Vector2.zero, Vector2.one, new Vector2(36, 120), new Vector2(-36, -200), KartRenk);
             Metin(ic, "Baslik", Dil.T("liman"), 56, Komur, TextAnchor.UpperLeft, new Vector2(44, -40), new Vector2(600, 70), true);
             Dugme(ic, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-250, -126), new Vector2(-34, -34), Dil.T("kapat"), true, PanelKapat, Pasif);
-            float gen = (1170 - 72 - 60 - 3 * 14) / 4f;
-            for (int i = 0; i < 4; i++)
+            float gen = (1170 - 72 - 60 - 5 * 10) / 6f;
+            for (int i = 0; i < 6; i++)
             {
-                int s = i; float x = 30 + i * (gen + 14);
+                int s = i; float x = 30 + i * (gen + 10);
                 var b = Dugme(ic, new Vector2(0, 1), new Vector2(0, 1), new Vector2(x, -256), new Vector2(x + gen, -156), Dil.T("sekme." + i), true, () => { sekme = s; frOnay = -1; PanelYenile(); }, Komur);
-                sekmeArka[i] = b.GetComponent<Image>();
+                b.GetComponentInChildren<Text>().fontSize = 26; sekmeArka[i] = b.GetComponent<Image>();
             }
             icerik = Kutu(ic, "Icerik", Vector2.zero, Vector2.one, new Vector2(30, 30), new Vector2(-30, -286), new Color(0, 0, 0, 0));
             panel.gameObject.SetActive(false);
+            // Liman Yatırımcısı: 15 dk ×2 gelir (ödüllü reklam, günde 6)
+            yatirimci = Kutu(kok, "Yatirimci", new Vector2(0, 1), new Vector2(0, 1), new Vector2(36, -444), new Vector2(476, -370), Altin);
+            yatirimci.gameObject.AddComponent<Button>().onClick.AddListener(() => Oyun.ReklamIzle(Reklam.Yatirimci));
+            yatirimciYazi = Metin(yatirimci, "Y", "", 30, Color.white, TextAnchor.MiddleCenter, Vector2.zero, Vector2.zero, true, false, true);
+            panel.SetAsLastSibling();
         }
 
         void MetaGuncelle()
@@ -52,9 +60,17 @@ namespace Portlight
             svDolu.anchorMax = new Vector2(m.Seviye >= MetaServisi.FranchiseSv ? 1 : Mathf.Clamp01((float)m.SeviyeIlerleme), 1);
             svDolu.GetComponent<Image>().color = m.FranchiseAcik ? Altin : Terra;
             elmasYazi.text = Ekonomi.Sayi(d.elmas); yildizYazi.text = d.yildiz.ToString();
-            int hazir = HazirSayisi(); rozet.SetActive(hazir > 0); rozetYazi.text = hazir.ToString();
+            int hazir = HazirSayisi() + (Mon.SezonAlinabilir(false) || Mon.SezonAlinabilir(true) ? 1 : 0) + (Mon.Uygun(Reklam.Sandik) ? 1 : 0); rozet.SetActive(hazir > 0); rozetYazi.text = hazir.ToString();
             metaSerit.gameObject.SetActive(Oyun.Veri.ftue >= 5);
             if (panel.gameObject.activeSelf) { panelT -= Time.deltaTime; if (panelT <= 0) PanelYenile(); }
+            var mon = Mon; long kalan = mon.YatKalan; bool olayVar = Oyun.Olay.Teklif != OlayYoneticisi.Tur.Yok;
+            bool yatGoster = Oyun.Veri.ftue >= 5 && !olayVar && (kalan > 0 || mon.Uygun(Reklam.Yatirimci));
+            if (yatirimci.gameObject.activeSelf != yatGoster) yatirimci.gameObject.SetActive(yatGoster);
+            if (yatGoster)
+            {
+                yatirimciYazi.text = kalan > 0 ? Dil.T("rek.yat.aktif", $"{kalan / 60}:{kalan % 60:00}") + (mon.Uygun(Reklam.Yatirimci) ? "  +" : "") : Dil.T("rek.yat.teklif") + Izle();
+                yatirimci.GetComponent<Image>().color = kalan > 0 ? Yesil : Altin;
+            }
         }
         int HazirSayisi()
         {
@@ -71,8 +87,8 @@ namespace Portlight
         {
             panelT = 0.5f;
             for (int i = icerik.childCount - 1; i >= 0; i--) Destroy(icerik.GetChild(i).gameObject);
-            for (int i = 0; i < 4; i++) sekmeArka[i].color = i == sekme ? Terra : Pasif;
-            switch (sekme) { case 0: GorevSekme(); break; case 1: BasarimSekme(); break; case 2: KaptanSekme(); break; default: FranchiseSekme(); break; }
+            switch (sekme) { case 0: GorevSekme(); break; case 1: BasarimSekme(); break; case 2: KaptanSekme(); break; case 3: FranchiseSekme(); break; case 4: SezonSekme(); break; default: MagazaSekme(); break; }
+            for (int i = 0; i < 6; i++) sekmeArka[i].color = i == sekme ? Terra : Pasif;
         }
 
         // ------------------------------------------------------------ Görevler
@@ -81,7 +97,9 @@ namespace Portlight
             var m = Meta; var d = Oyun.Veri.meta; float y = 0;
             var s = Satir(ref y, 110);
             Metin(s, "Seri", Dil.T("giris.seri", (d.seriGun - 1) % MetaServisi.SeriDongu + 1, MetaServisi.SeriDongu), 36, Komur, TextAnchor.MiddleLeft, new Vector2(32, -20), new Vector2(700, 70), true);
-            Metin(s, "EnIyi", Dil.T("giris.eniyi", d.seriEnIyi), 30, Gri, TextAnchor.MiddleRight, new Vector2(-32, -20), new Vector2(400, 70), false, true);
+            if (Mon.Uygun(Reklam.SeriKoruma))
+                Dugme(s, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-380, -40), new Vector2(-24, 40), Dil.T("rek.seri.teklif", d.kurtarilabilirSeri) + Izle(), true, () => Oyun.ReklamIzle(Reklam.SeriKoruma, 0, PanelYenile), Altin);
+            else Metin(s, "EnIyi", Dil.T("giris.eniyi", d.seriEnIyi), 30, Gri, TextAnchor.MiddleRight, new Vector2(-32, -20), new Vector2(400, 70), false, true);
             Baslik(ref y, Dil.T("gunluk"));
             foreach (var g in d.gunluk) GorevSatir(ref y, g);
             s = Satir(ref y, 120);
@@ -147,6 +165,7 @@ namespace Portlight
             Metin(sd, "Kol", Dil.T("koleksiyon", d.kaptanlar.Count, MetaServisi.Kaptanlar.Length), 28, Gri, TextAnchor.UpperLeft, new Vector2(32, -86), new Vector2(600, 40));
             Metin(sd, "Ol", Dil.T("sandik.olas", ol[0].ToString("0.#"), ol[1].ToString("0.#"), ol[2].ToString("0.#"), ol[3].ToString("0.#")), 24, Gri, TextAnchor.UpperLeft, new Vector2(32, -150), new Vector2(1000, 40));
             Dugme(sd, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-300, -120), new Vector2(-24, -24), Dil.T("sandik.ac", MetaServisi.SandikElmas), d.elmas >= MetaServisi.SandikElmas, SandikAc);
+            if (Mon.Uygun(Reklam.Sandik)) Dugme(sd, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-300, -200), new Vector2(-24, -132), Dil.T("rek.sandik") + Izle(), true, () => Oyun.ReklamIzle(Reklam.Sandik, 0, PanelYenile), Altin);
         }
         readonly System.Random sandikR = new();
         void SandikAc()
@@ -209,6 +228,66 @@ namespace Portlight
                 frOnay = -1; if (Oyun.Franchise(sehir)) { PanelKapat(); }
             }, onay ? Altin : Terra);
         }
+
+        // ------------------------------------------------------------ Sezon (28 gün, ücretsiz + premium şerit)
+        void SezonSekme()
+        {
+            var mon = Mon; var g = Oyun.Veri.magaza; float y = 0; long gun = PortlightOyun.YerelGun();
+            var s = Satir(ref y, 230);
+            Metin(s, "Ad", Dil.T("sezon.ad", MonetizeServisi.SezonNo(gun) + 1), 38, Komur, TextAnchor.UpperLeft, new Vector2(32, -24), new Vector2(600, 56), true);
+            Metin(s, "Kalan", Dil.T("sezon.kalan", MonetizeServisi.SezonBitisGun(gun) - gun), 28, Gri, TextAnchor.UpperRight, new Vector2(-32, -32), new Vector2(400, 44), false, true);
+            Metin(s, "Sv", $"{Dil.T("sezon.kademe", mon.SezonSeviye, MonetizeServisi.SezonKademe)}  ·  {Dil.T("sezon.nasil")}", 28, Gri, TextAnchor.UpperLeft, new Vector2(32, -92), new Vector2(1000, 44));
+            Cubuk(s, 32, 560, -160, (float)mon.SezonIlerleme, Terra);
+            if (!g.sezonPremium) Dugme(s, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-460, 18), new Vector2(-24, 70), Dil.T("sezon.premium.al", Oyun.magaza.Fiyat("sezon")), Oyun.magaza.Hazir, () => Oyun.SatinAl("sezon"), Altin);
+            else Metin(s, "P", Dil.T("sezon.premium.var"), 28, Altin, TextAnchor.MiddleRight, new Vector2(-32, -170), new Vector2(500, 44), true, true);
+            SeritSatir(ref y, false); SeritSatir(ref y, true);
+            Baslik(ref y, Dil.T("sezon.siradaki"));
+            int bas = Mathf.Clamp(Mathf.Min(g.sezonUcretsiz, g.sezonPremium ? g.sezonPremiumAlinan : g.sezonUcretsiz) + 1, 1, MonetizeServisi.SezonKademe - 5);
+            for (int k = bas; k < bas + 6 && k <= MonetizeServisi.SezonKademe; k++)
+            {
+                var r = Satir(ref y, 84); bool acik = k <= mon.SezonSeviye;
+                Metin(r, "K", k.ToString(), 32, acik ? Terra : Pasif, TextAnchor.MiddleLeft, new Vector2(32, -16), new Vector2(80, 50), true);
+                Metin(r, "U", OdulMetni(MonetizeServisi.Odul(k, false)), 28, k <= g.sezonUcretsiz ? Pasif : Komur, TextAnchor.MiddleLeft, new Vector2(120, -16), new Vector2(420, 50));
+                Metin(r, "P", OdulMetni(MonetizeServisi.Odul(k, true)), 28, k <= g.sezonPremiumAlinan ? Pasif : Altin, TextAnchor.MiddleLeft, new Vector2(560, -16), new Vector2(460, 50), true);
+            }
+        }
+        void SeritSatir(ref float y, bool premium)
+        {
+            var mon = Mon; var g = Oyun.Veri.magaza; var s = Satir(ref y, 120); int alinan = premium ? g.sezonPremiumAlinan : g.sezonUcretsiz;
+            Metin(s, "Ad", Dil.T(premium ? "sezon.premium" : "sezon.ucretsiz"), 32, premium ? Altin : Komur, TextAnchor.UpperLeft, new Vector2(32, -18), new Vector2(600, 46), true);
+            string sonraki = alinan < MonetizeServisi.SezonKademe ? OdulMetni(MonetizeServisi.Odul(alinan + 1, premium)) : Dil.T("tamamlandi");
+            Metin(s, "Odul", Dil.T("sezon.sonraki", sonraki), 26, Gri, TextAnchor.UpperLeft, new Vector2(32, -68), new Vector2(700, 40));
+            bool hazir = mon.SezonAlinabilir(premium);
+            Dugme(s, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-250, -42), new Vector2(-24, 42), Dil.T("al"), hazir, () => { if (mon.SezonAl(premium, sandikR)) { Oyun.Kaydet(); PanelYenile(); } }, premium ? Altin : Terra);
+        }
+        static string OdulMetni(SezonOdul o) => o.tur switch
+        {
+            OdulTur.Elmas => Dil.T("giris.elmas", o.miktar),
+            OdulTur.Kaptan => Dil.T("odul.kaptan", Dil.T("nadir." + o.miktar)),
+            _ => Dil.T("odul.kozmetik"),
+        };
+
+        // ------------------------------------------------------------ Mağaza
+        static readonly string[] MagazaSira = { "hosgeldin", "sehirpaket", "limanizni", "sezon", "elmas100", "elmas350", "elmas850", "elmas1900", "elmas4500", "destek" };
+        void MagazaSekme()
+        {
+            var mon = Mon; float y = 0; long t = Unix; var ms = Oyun.magaza;
+            foreach (var id in MagazaSira)
+            {
+                if (!mon.Satista(id, t)) { if (id == "limanizni" && mon.Sahip(id)) { var sv = Satir(ref y, 96); Metin(sv, "A", Dil.T("mag.limanizni.var"), 30, Yesil, TextAnchor.MiddleLeft, new Vector2(32, -22), new Vector2(1000, 50), true); } continue; }
+                bool ozel = id == "hosgeldin" || id == "sehirpaket" || id == "limanizni";
+                var s = Satir(ref y, ozel ? 160 : 112);
+                string ad = Dil.T("mag." + id), sure = mon.TeklifKalan(id, t) is var k && k > 0 ? "  ·  " + Dil.T("mag.kalan", k / 3600, k % 3600 / 60) : "";
+                Metin(s, "Ad", ad + sure, 32, ozel ? Terra : Komur, TextAnchor.UpperLeft, new Vector2(32, -18), new Vector2(720, 46), true);
+                Metin(s, "Ac", Dil.T("mag." + id + ".ac"), 25, Gri, TextAnchor.UpperLeft, new Vector2(32, -68), new Vector2(700, 80)).horizontalOverflow = HorizontalWrapMode.Wrap;
+                string uid = id; Dugme(s, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-270, -42), new Vector2(-24, 42), ms.Fiyat(id), ms.Hazir, () => { Oyun.SatinAl(uid); PanelYenile(); }, ozel ? Altin : Terra);
+            }
+            var g = Satir(ref y, 96);
+            Metin(g, "Not", Dil.T("mag.kutu"), 24, Gri, TextAnchor.MiddleLeft, new Vector2(32, -22), new Vector2(700, 50));
+            Dugme(g, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-300, -36), new Vector2(-24, 36), Dil.T("mag.geriyukle"), ms.Hazir, () => ms.GeriYukle(), Komur);
+        }
+        /// Liman İzni varsa reklam izlenmez: düğmede "izle" işareti gösterilmez.
+        string Izle() => Mon.ReklamsizAl ? "" : "  ▶";
 
         // ------------------------------------------------------------ giriş ödülü penceresi
         public void GirisGoster(MetaServisi.GirisOdul o)

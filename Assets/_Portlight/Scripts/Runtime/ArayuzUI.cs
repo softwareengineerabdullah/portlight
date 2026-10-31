@@ -19,13 +19,13 @@ namespace Portlight
         class Kart { public Birim b; public Image arka, cerceve; public Text ad, sv, etki, maliyet; public Button btn; public Image btnArka; public GameObject rozet; }
         readonly List<Kart> kartlar = new();
         RectTransform kok; Text toast; float toastT; GameObject cevrimdisi;
-        RectTransform olayKart; Text olayBaslik, olayMetin, olayEvet, olayHayir; Image olaySure; OlayYoneticisi.Tur gosterilenOlay;
+        RectTransform olayKart; Text olayBaslik, olayMetin, olayEvet, olayHayir, olayEk; GameObject olayEkKutu; Image olaySure; OlayYoneticisi.Tur gosterilenOlay;
         RectTransform kaldir, kaldirIsaret; float kaldirT;
         RectTransform rehber; Text rehberYazi; int rehberAdim = -1; float rehberBitis; Text gemiEtiket;
         PortlightOyun Oyun => PortlightOyun.Ornek;
 
         void Awake() => Kur();
-        void Start() { if (Oyun?.Olay != null) Oyun.Olay.Bildirim += Bildirim; if (Oyun?.Meta != null) Oyun.Meta.Bildirim += Bildirim; }
+        void Start() { if (Oyun?.Olay != null) Oyun.Olay.Bildirim += Bildirim; if (Oyun?.Meta != null) Oyun.Meta.Bildirim += Bildirim; if (Oyun?.Mon != null) Oyun.Mon.Bildirim += Bildirim; }
 
         void Kur()
         {
@@ -64,6 +64,9 @@ namespace Portlight
             var sureArka = Kutu(olayKart, "SureArka", new Vector2(0, 1), new Vector2(1, 1), new Vector2(40, -152), new Vector2(-40, -140), new Color(0, 0, 0, 0.08f));
             olaySure = Kutu(sureArka, "Sure", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, Terra).GetComponent<Image>();
             olaySure.sprite = null; olaySure.type = Image.Type.Filled; olaySure.fillMethod = Image.FillMethod.Horizontal;
+            var ek = Kutu(olayKart, "Ek", new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-300, -84), new Vector2(300, -12), Altin);
+            ek.gameObject.AddComponent<Button>().onClick.AddListener(() => Oyun.ReklamIzle(gosterilenOlay == OlayYoneticisi.Tur.Vip ? Reklam.VipAninda : Reklam.HavaRaporu));
+            olayEk = Metin(ek, "Y", "", 32, Color.white, TextAnchor.MiddleCenter, Vector2.zero, Vector2.zero, true, false, true); olayEkKutu = ek.gameObject;
             olayKart.gameObject.SetActive(false);
             // mükemmel kaldırma göstergesi (kartların üstünde)
             kaldir = Kutu(kok, "Kaldirma", new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-420, 480), new Vector2(420, 620), Panel);
@@ -130,6 +133,13 @@ namespace Portlight
                     olayBaslik.text = Dil.T(on + ".baslik"); olayMetin.text = t == OlayYoneticisi.Tur.Sis ? Dil.T("sis.metin", Ekonomi.Sayi(o.FenerMaliyet)) : Dil.T(on + ".metin", o.SogutmaliLimit); olayEvet.text = Dil.T(on + ".evet"); olayHayir.text = Dil.T(on + ".hayir");
                     olayBaslik.color = t == OlayYoneticisi.Tur.Vip ? Altin : t == OlayYoneticisi.Tur.Sogutmali ? Buz : Komur; olayKart.localScale = Vector3.one * 0.9f;
                 }
+            }
+            if (t != OlayYoneticisi.Tur.Yok)
+            {
+                var yer = t == OlayYoneticisi.Tur.Vip ? Reklam.VipAninda : Reklam.HavaRaporu;
+                bool ekGoster = (t != OlayYoneticisi.Tur.Sogutmali) && Oyun.Mon.Uygun(yer) && Oyun.Veri.ftue >= 5;
+                if (olayEkKutu.activeSelf != ekGoster) olayEkKutu.SetActive(ekGoster);
+                if (ekGoster) olayEk.text = Dil.T(yer == Reklam.VipAninda ? "rek.vip" : "rek.hava.teklif") + (Oyun.Mon.ReklamsizAl ? "" : "  ▶");
             }
             if (t != OlayYoneticisi.Tur.Yok) { olaySure.fillAmount = (float)(o.TeklifKalan / 30.0); olayKart.localScale = Vector3.Lerp(olayKart.localScale, Vector3.one, Time.deltaTime * 10); }
         }
@@ -198,9 +208,17 @@ namespace Portlight
             Metin(p, "Alt", Dil.T("yokken", sn / 3600, (sn % 3600) / 60), 34, Gri, TextAnchor.UpperCenter, new Vector2(0, -130), new Vector2(880, 50), false, false, false, true);
             Metin(p, "Tutar", "+$" + Ekonomi.Sayi(k), 96, Yesil, TextAnchor.MiddleCenter, new Vector2(0, -210), new Vector2(880, 120), true, false, false, true);
             Metin(p, "Not", Dil.T("kasaya.eklendi"), 32, Gri, TextAnchor.MiddleCenter, new Vector2(0, -330), new Vector2(880, 50), false, false, false, true);
-            var b = Kutu(p, "Tamam", new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-220, 40), new Vector2(220, 150), Terra);
+            bool ikiKat = Oyun.Mon.Uygun(Reklam.Cevrimdisi);
+            var b = Kutu(p, "Tamam", new Vector2(0.5f, 0), new Vector2(0.5f, 0), ikiKat ? new Vector2(20, 40) : new Vector2(-220, 40), ikiKat ? new Vector2(420, 150) : new Vector2(220, 150), ikiKat ? Pasif : Terra);
             b.gameObject.AddComponent<Button>().onClick.AddListener(() => Destroy(cevrimdisi));
             Metin(b, "Yazi", Dil.T("harika"), 44, Color.white, TextAnchor.MiddleCenter, Vector2.zero, Vector2.zero, true, false, true);
+            if (ikiKat)
+            {
+                // çevrimdışı ×2 (ödüllü reklam): ek kazanç = aynı tutar
+                var x2 = Kutu(p, "IkiKat", new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-420, 40), new Vector2(-20, 150), Altin);
+                x2.gameObject.AddComponent<Button>().onClick.AddListener(() => Oyun.ReklamIzle(Reklam.Cevrimdisi, k, () => Destroy(cevrimdisi)));
+                Metin(x2, "Yazi", Dil.T("rek.cevrimdisi") + (Oyun.Mon.ReklamsizAl ? "" : "  ▶"), 44, Color.white, TextAnchor.MiddleCenter, Vector2.zero, Vector2.zero, true, false, true);
+            }
         }
 
         // ------------------------------------------------------------ küçük UI yardımcıları

@@ -21,6 +21,9 @@ namespace Portlight
         public LimanSim Sim { get; private set; }
         public OlayYoneticisi Olay { get; private set; }
         public MetaServisi Meta { get; private set; }
+        public MonetizeServisi Mon { get; private set; }
+        public IReklamSaglayici reklam = new SahteReklam();   // SDK bağlanınca cihazda değiştirilir (M4 adım 5)
+        public IMagazaSaglayici magaza = new SahteMagaza();
         const string KAYIT = "portlight.v1";
         float kayitT, sahaGorselT;
         readonly System.Random r = new();
@@ -41,10 +44,12 @@ namespace Portlight
             Veri = Yukle();
             Meta = new MetaServisi(Veri);   // eski kaydı göç ettirir, çarpanları hesaplar
             Sim = new LimanSim(Veri); Meta.Bagla(Sim);
+            Mon = new MonetizeServisi(Veri, Meta); Mon.Adim(Simdi(), YerelGun());
             Sim.GemiGeldi += GemiGeldi;
             Sim.GemiAyrildi += () => aktifGemi?.Ayril();
             Olay = new OlayYoneticisi(Sim);
             Application.targetFrameRate = 60;
+            magaza.Onaylandi += Onaylandi;
         }
 
         void Start()
@@ -61,6 +66,7 @@ namespace Portlight
         void Update()
         {
             float dt = Time.deltaTime;
+            long unix = Simdi(); Mon.Adim(unix, YerelGun()); Olay.havaKorumasi = Mon.HavaKorumasi(unix);
             Sim.Adim(dt); Olay.aktif = Veri.ftue >= 5; Olay.Adim(dt); Meta.Adim();
             OtoIsler(dt);
             GemiGuncelle(dt); VincGuncelle(dt); TasimaGuncelle(dt); SehirGuncelle(dt); IsciGuncelle(dt); TekneGuncelle(dt);
@@ -82,7 +88,30 @@ namespace Portlight
         public Vector3 GemiDunyaKonum => aktifGemi != null && aktifGemi.go ? aktifGemi.go.transform.position + Vector3.up * 3f : Vector3.zero;
         public bool Yukselt(Birim b) { var ok = Sim.Yukselt(b); if (ok) { Meta.Say(Sayac.Yukseltme, 1); VincleriGuncelle(); FtueIlerle(2); Kaydet(); } return ok; }
         /// Franchise: limanı sat, ★ al, hedef şehirde baştan başla (sahnedeki görseller sıfırlanır).
-        public bool Franchise(int sehir) { if (!Meta.Franchise(sehir)) return false; GorselSifirla(); Kaydet(); return true; }
+        public bool Franchise(int sehir) { int acik = Veri.meta.acikSehir; if (!Meta.Franchise(sehir)) return false; if (Veri.meta.acikSehir > acik) Mon.SehirAcildi(Simdi()); GorselSifirla(); Kaydet(); return true; }
+
+        // ------------------------------------------------------------ ödüllü reklam + mağaza
+        /// Ödüllü reklam: Liman İzni varsa izlemeden, yoksa reklam bitince ödül. tutar: çevrimdışı ×2 için ek kazanç.
+        public void ReklamIzle(Reklam yer, double tutar = 0, Action sonra = null)
+        {
+            if (!Mon.Uygun(yer)) return;
+            void Uygula()
+            {
+                if (!Mon.OdulVer(yer, tutar)) return;
+                if (yer == Reklam.HavaRaporu) Olay.HavayiTemizle();
+                if (yer == Reklam.VipAninda) { Olay.Sec(true); Sim.kuyruk = Math.Max(Sim.kuyruk, 1); Sim.gemiSayac = 0; }
+                Kaydet(); sonra?.Invoke();
+            }
+            if (Mon.ReklamsizAl) Uygula();
+            else if (reklam.Hazir) reklam.Goster(ok => { if (ok) Uygula(); });
+            else arayuz?.Yazi(Dil.T("rek.hazirdegil"), new Color(0.45f, 0.45f, 0.5f));
+        }
+        public void SatinAl(string id) { if (Mon.Satista(id, Simdi())) magaza.SatinAl(id, null); }
+        void Onaylandi(string id)
+        {
+            if (!Mon.Ver(id, Simdi(), r)) return;
+            arayuz?.Yazi(Dil.T("mag.tesekkur"), new Color(0.85f, 0.64f, 0.25f)); Kaydet();
+        }
 
         // ------------------------------------------------------------ kaptan otomasyonu + günlük işler
         float otoKasaT, otoKaldirT;
@@ -110,14 +139,14 @@ namespace Portlight
             try { return JsonUtility.FromJson<LimanVerisi>(j); } catch { return new LimanVerisi { sonKayitUnix = Simdi() }; }
         }
         public void Kaydet() { Veri.sonKayitUnix = Simdi(); PlayerPrefs.SetString(KAYIT, JsonUtility.ToJson(Veri)); PlayerPrefs.Save(); }
-        static long Simdi() => DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        public static long Simdi() => DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         void CevrimdisiUygula()
         {
             var sn = Simdi() - Veri.sonKayitUnix; if (sn < 60 || Veri.sonKayitUnix == 0) return;
             var k = Ekonomi.CevrimdisiKazanc(Veri, sn); if (k < 1) return;
             Veri.kasa += k; Veri.toplam += k; arayuz?.CevrimdisiGoster(k, sn);
         }
-        public void Sifirla() { PlayerPrefs.DeleteKey(KAYIT); Veri.para = Veri.kasa = Veri.toplam = 0; Veri.ftue = 0; Veri.rihtim = Veri.vinc = Veri.saha = Veri.tasima = 1; Veri.meta = new MetaVerisi(); Meta.Hesapla(); VincleriGuncelle(); }
+        public void Sifirla() { PlayerPrefs.DeleteKey(KAYIT); Veri.para = Veri.kasa = Veri.toplam = 0; Veri.ftue = 0; Veri.rihtim = Veri.vinc = Veri.saha = Veri.tasima = 1; Veri.meta = new MetaVerisi(); Veri.magaza = new MagazaVerisi(); Meta.Hesapla(); VincleriGuncelle(); }
         /// Franchise sonrası: rıhtımdaki gemi, araçlar ve vinç durumu baştan.
         void GorselSifirla()
         {
