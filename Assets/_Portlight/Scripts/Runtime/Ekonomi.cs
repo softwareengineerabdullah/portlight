@@ -130,11 +130,13 @@ namespace Portlight
         public int surum = 2;                    // 1: M1-M2 kaydı (meta yok)
         public MetaVerisi meta = new();
         public MagazaVerisi magaza = new();
+        public OfisVerisi ofis = new();
+        public List<string> rehber = new();   // gösterilmiş rehber konuşmaları
         [NonSerialized] public Carpan c = new();   // MetaServisi.Hesapla doldurur
         /// Eski/eksik kaydı tamamlar (JsonUtility eksik alanları boş bırakabilir).
         public void Gocu()
         {
-            meta ??= new MetaVerisi(); c ??= new Carpan(); magaza ??= new MagazaVerisi(); if (iskele < 1) iskele = 1;
+            meta ??= new MetaVerisi(); c ??= new Carpan(); magaza ??= new MagazaVerisi(); ofis ??= new OfisVerisi(); rehber ??= new(); if (iskele < 1) iskele = 1;
             iskeleler ??= new(); while (iskeleler.Count < iskele) iskeleler.Add(new IskeleKayit());
             if (magaza.reklamSayac == null || magaza.reklamSayac.Length < 7) magaza.reklamSayac = Boyut(magaza.reklamSayac, 7, 0);
             magaza.alinanlar ??= new(); magaza.kozmetik ??= new(); magaza.islemler ??= new();

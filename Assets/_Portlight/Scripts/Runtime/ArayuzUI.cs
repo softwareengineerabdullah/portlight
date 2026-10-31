@@ -27,7 +27,7 @@ namespace Portlight
         PortlightOyun Oyun => PortlightOyun.Ornek;
 
         void Awake() => Kur();
-        void Start() { if (Oyun?.Olay != null) Oyun.Olay.Bildirim += Bildirim; if (Oyun?.Meta != null) Oyun.Meta.Bildirim += Bildirim; if (Oyun?.Mon != null) Oyun.Mon.Bildirim += Bildirim; }
+        void Start() { if (Oyun?.Ofis != null) Oyun.Ofis.Bildirim += Bildirim; if (Oyun?.Olay != null) Oyun.Olay.Bildirim += Bildirim; if (Oyun?.Meta != null) Oyun.Meta.Bildirim += Bildirim; if (Oyun?.Mon != null) Oyun.Mon.Bildirim += Bildirim; }
 
         void Kur()
         {
@@ -79,10 +79,7 @@ namespace Portlight
             kb.gameObject.AddComponent<Button>().onClick.AddListener(KaldirBas);
             Metin(kb, "Y", Dil.T("kaldir"), 40, Color.white, TextAnchor.MiddleCenter, Vector2.zero, Vector2.zero, true, false, true);
             kaldir.gameObject.SetActive(false);
-            // rehber şeridi
-            rehber = Kutu(kok, "Rehber", Vector2.zero, new Vector2(1, 0), new Vector2(36, 650), new Vector2(-36, 770), Komur);
-            rehberYazi = Metin(rehber, "Y", "", 34, Color.white, TextAnchor.MiddleCenter, Vector2.zero, Vector2.zero, true, false, true); rehberYazi.horizontalOverflow = HorizontalWrapMode.Wrap;
-            rehber.gameObject.SetActive(false);
+            RehberKur();
             // gemi etiketi (VIP / soğutmalı)
             gemiEtiket = Metin(kok, "GemiEtiket", "", 40, Altin, TextAnchor.MiddleCenter, Vector2.zero, new Vector2(400, 60), true);
             gemiEtiket.rectTransform.anchorMin = gemiEtiket.rectTransform.anchorMax = Vector2.zero; gemiEtiket.rectTransform.pivot = new Vector2(0.5f, 0.5f);
@@ -99,7 +96,7 @@ namespace Portlight
             durumKutu = Kutu(kok, "Durum", new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-300, -530), new Vector2(300, -462), Komur);
             durumYazi = Metin(durumKutu, "Y", "", 30, Color.white, TextAnchor.MiddleCenter, Vector2.zero, Vector2.zero, true, false, true);
             MetaKur();
-            toastArka.SetAsLastSibling(); toast.transform.SetAsLastSibling();
+            rehber.SetAsLastSibling(); toastArka.SetAsLastSibling(); toast.transform.SetAsLastSibling();
         }
 
         void Update()
@@ -136,7 +133,7 @@ namespace Portlight
                 iskeleBtn.GetComponent<Image>().color = yeter ? Komur : Pasif;
                 iskeleBtn.localScale = yeter ? Vector3.one * (1 + Mathf.Sin(Time.time * 4) * 0.02f) : Vector3.one;
             }
-            IskeleGuncelle(); OlayGuncelle(); KaldirGuncelle(); RehberGuncelle(); EtiketGuncelle(); MetaGuncelle();
+            IskeleGuncelle(); OfisRozetGuncelle(); OlayGuncelle(); KaldirGuncelle(); RehberGuncelle(); EtiketGuncelle(); MetaGuncelle();
             if (toastT > 0)
             {
                 toastT -= Time.deltaTime; float a = Mathf.Clamp01(toastT); var c2 = toast.color; c2.a = a; toast.color = c2;
@@ -211,9 +208,9 @@ namespace Portlight
         void RehberGuncelle()
         {
             int a = Oyun.Veri.ftue;
-            if (a > 5) { if (rehber.gameObject.activeSelf) rehber.gameObject.SetActive(false); kasaRT.localScale = Vector3.one; return; }
+            if (a > 5) { kasaRT.localScale = Vector3.one; KonusmaGuncelle(); return; }
             if (a == 5) { if (rehberAdim != 5) rehberBitis = Time.time + 5; if (Time.time > rehberBitis) { Oyun.FtueIlerle(5); return; } }
-            if (a != rehberAdim) { rehberAdim = a; rehberYazi.text = Dil.T("ftue." + a); }
+            if (a != rehberAdim) { rehberAdim = a; FtueGoster(Dil.T("ftue." + a)); }
             float nabiz = 1 + Mathf.Sin(Time.time * 6) * 0.05f;
             kasaRT.localScale = a == 1 ? Vector3.one * nabiz : Vector3.one;
             if (a == 2) kartlar[(int)Oyun.Darbogaz].arka.transform.localScale = Vector3.one * nabiz;

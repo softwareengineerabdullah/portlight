@@ -25,6 +25,9 @@ namespace Portlight
         public OlayYoneticisi Olay { get; private set; }
         public MetaServisi Meta { get; private set; }
         public MonetizeServisi Mon { get; private set; }
+        public OfisServisi Ofis { get; private set; }
+        /// Ofis binasının dünyadaki yeri (rozet ve dokunma için).
+        public Vector3? OfisKonum { get; private set; }
         public IReklamSaglayici reklam = new SahteReklam();   // SDK bağlanınca cihazda değiştirilir (M4 adım 5)
         public IMagazaSaglayici magaza = new SahteMagaza();
         AdMobReklam admob;
@@ -54,6 +57,7 @@ namespace Portlight
             Sim.InsaatBitti += InsaatBitti;   // her yanaşan gemide bir mükemmel kaldırma şansı
             Sim.GemiAyrildi += () => { int i = Sim.sonOlayYer; if (i < gemiler.Count) gemiler[i]?.Ayril(); };
             Olay = new OlayYoneticisi(Sim);
+            Ofis = new OfisServisi(Veri, Meta, Sim);
             Application.targetFrameRate = 60;
 #if !UNITY_EDITOR && (UNITY_IOS || UNITY_ANDROID)
             var iap = new UnityIapMagaza(); magaza = iap;
@@ -76,6 +80,8 @@ namespace Portlight
             for (int i = 0; i < vincArabalari.Length; i++) vincListe.Add(new VincDurum { araba = vincArabalari[i], yer = 0, sahne = i });
             for (int i = 1; i < Ekonomi.Iskele(Veri); i++) { if (Ekonomi.IskeleHazir(Veri, i)) IskeleGorsel(i, false); else Santiye(i); }
             DokunmaAlani(transform, 0, new Vector3(0, 0.3f, -2.2f), new Vector3(22, 1.2f, 5)); AnaIskeleVinc();
+            var ofisGo = GameObject.Find("Ofis");
+            if (ofisGo) { OfisKonum = ofisGo.transform.position; var c = ofisGo.AddComponent<BoxCollider>(); c.center = new Vector3(0, 1, 0); c.size = new Vector3(3, 2.5f, 2.5f); ofisGo.AddComponent<Dokunulur>().ofis = true; }
             VincleriGuncelle(); KameraSinir();
         }
 
@@ -84,7 +90,8 @@ namespace Portlight
             float dt = Time.deltaTime;
             long unix = Simdi(); Mon.Adim(unix, YerelGun()); Olay.havaKorumasi = Mon.HavaKorumasi(unix);
             Veri.c.gece = Ekonomi.Sehir(Veri).gece && gun && (gun.Saat >= 20 || gun.Saat < 6) ? 1.2 : 1;
-            Sim.Adim(dt); Olay.aktif = Veri.ftue >= 5; Olay.Adim(dt); Meta.Adim();
+            Sim.Adim(dt); Olay.aktif = Veri.ftue >= 5; Olay.Adim(dt); Meta.Adim(); Ofis.Adim(dt);
+            rehberT -= dt; if (rehberT <= 0) { rehberT = 1; RehberKontrol(); }
             OtoIsler(dt); admob?.Adim();
             GemiGuncelle(dt); VincGuncelle(dt); TasimaGuncelle(dt); SehirGuncelle(dt); IsciGuncelle(dt); TekneGuncelle(dt);
             sahaGorselT -= dt; if (sahaGorselT <= 0) { sahaGorselT = 0.2f; SahaGorsel(); }
@@ -162,6 +169,23 @@ namespace Portlight
             // liman müdürü: kasayı 20 sn'de bir toplar
             if (c.otoKasa && Veri.ftue >= 5) { otoKasaT += dt; if (otoKasaT > 20) { otoKasaT = 0; var k = Sim.KasaTopla(); if (k > 0) Meta.Say(Sayac.KasaTopla, 1); } }
         }
+        // ------------------------------------------------------------ konuşan rehber (kilometre taşları; her biri bir kez)
+        float rehberT = 2;
+        public void Rehber(string anahtar) => arayuz?.Konus(anahtar);
+        void RehberKontrol()
+        {
+            if (Veri.ftue < 5 || arayuz == null || arayuz.Konusuyor) return;
+            int sv = Meta.Seviye;
+            if (Veri.meta.kaptanlar.Count > 0) Rehber("kaptan");
+            if (sv >= OfisServisi.OfisSv) Rehber("ofis");
+            if (Veri.ofis.bekleyen.Count > 0) Rehber("musteri");
+            if (sv >= 6) Rehber("ihaleonce");
+            if (Ofis.IhaleKosul && !Ofis.IhaleAcik) Rehber("ihalekosul");
+            if (Ekonomi.IskeleAcik(Veri) && Ekonomi.Iskele(Veri) == 1) Rehber("iskele");
+            if (Ekonomi.HazirIskele(Veri) >= 2) Rehber("iskelekart");
+            if (Meta.FranchiseAcik) Rehber("franchise");
+            if (Veri.meta.sehir > 0) Rehber("sehir." + Veri.meta.sehir);
+        }
         public static long YerelGun() { var n = DateTimeOffset.Now; return (n.ToUnixTimeSeconds() + (long)n.Offset.TotalSeconds) / 86400; }
         float gunT;
         void GunKontrol()
@@ -183,6 +207,7 @@ namespace Portlight
         {
             var sn = Simdi() - Veri.sonKayitUnix; if (sn < 60 || Veri.sonKayitUnix == 0) return;
             Sim.InsaatIlerle(sn);   // inşaat çevrimdışında da sürer
+            Ofis.CevrimdisiIlerle(sn);
             var k = Ekonomi.CevrimdisiKazanc(Veri, sn); if (k < 1) return;
             Veri.kasa += k; Veri.toplam += k; arayuz?.CevrimdisiGoster(k, sn);
         }

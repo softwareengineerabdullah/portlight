@@ -12,5 +12,6 @@
     <Compile Include="../../Assets/_Portlight/Scripts/Runtime/Olaylar.cs" />
     <Compile Include="../../Assets/_Portlight/Scripts/Runtime/Meta.cs" />
     <Compile Include="../../Assets/_Portlight/Scripts/Runtime/Monetizasyon.cs" />
+    <Compile Include="../../Assets/_Portlight/Scripts/Runtime/Ofis.cs" />
   </ItemGroup>
 </Project>

@@ -105,7 +105,5 @@ namespace Portlight
             }
             insaatEtiket.enabled = goster;
         }
-
-        public void OfisAc() { }
     }
 }

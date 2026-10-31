@@ -9,6 +9,7 @@ int oturum = args.Length > 1 ? int.Parse(args[1]) : 4;
 double dakika = args.Length > 2 ? double.Parse(args[2]) : 8;
 bool franchiseYok = args.Length > 3 && args[3] == "nofr";
 bool iskeleAl = !(args.Length > 4 && args[4] == "noisk");
+bool ofisAl = !(args.Length > 5 && args[5] == "noofis");
 if (args.Length > 0 && args[0] == "kaptan") { foreach (var k in MetaServisi.Kaptanlar) Console.WriteLine($"{k.id,2} {k.ad,-14} {k.nadir,-7} {k.rol,-7} {k.bonus}"); return; }
 var r = new Random(42);
 var v = new LimanVerisi();
@@ -16,6 +17,7 @@ var meta = new MetaServisi(v);
 var sim = new LimanSim(v); meta.Bagla(sim);
 var olay = new OlayYoneticisi(sim, 11);
 var mon = new MonetizeServisi(v, meta);
+var ofis = new OfisServisi(v, meta, sim);
 const double dt = 0.25;
 double t = 0;   // oyun içi geçen toplam saniye (aktif + çevrimdışı)
 var olaylar = new List<string>();
@@ -31,11 +33,13 @@ for (int gun = 0; gun < gunSayi; gun++)
     {
         // oturum başı: çevrimdışı kazanç (oturum araları ~ (24 sa - aktif) / oturum)
         double ara = (86400 - oturum * dakika * 60) / oturum;
-        if (gun + o > 0) { sim.InsaatIlerle(ara); v.kasa += Ekonomi.CevrimdisiKazanc(v, ara); v.toplam += Ekonomi.CevrimdisiKazanc(v, ara); t += ara; }
+        if (gun + o > 0) { sim.InsaatIlerle(ara); ofis.CevrimdisiIlerle(ara); v.kasa += Ekonomi.CevrimdisiKazanc(v, ara); v.toplam += Ekonomi.CevrimdisiKazanc(v, ara); t += ara; }
         double son = dakika * 60, kasaT = 0;
         for (double s = 0; s < son; s += dt)
         {
-            sim.Adim(dt); olay.Adim(dt); meta.Adim(); t += dt; aktifSn += dt;
+            sim.Adim(dt); olay.Adim(dt); meta.Adim(); ofis.Adim(dt);
+            if (ofisAl && v.ofis.bekleyen.Count > 0 && ofis.SozlesmeYeri) { var sn = ofis.Teklif(0, 0.1); if (sn == OfisServisi.Sonuc.KarsiTeklif) ofis.KarsiKabul(0); }
+            if (ofisAl && v.ofis.ilanlar.Count > 0 && ofis.SozlesmeYeri && v.para >= v.ofis.ilanlar[0].teminat) { ofis.IhaleTeklif(0, 0.1, out _); } t += dt; aktifSn += dt;
             if (olay.Teklif != OlayYoneticisi.Tur.Yok && olay.TeklifKalan < 27) olay.Sec(true);
             // mükemmel kaldırma: her gemide bir deneme, %50 isabet (vinç kaptanı varsa %70 kendiliğinden)
             if (sim.asama == LimanSim.GemiAsama.Yanasik && sim.yanasmaSure < dt * 1.5) { var p = v.c.otoKaldirma ? 0.7 : 0.5; if (r.NextDouble() < p) { sim.kaldirmaBonus = 1.2; meta.Say(Sayac.Kaldirma, 1); } }
@@ -77,6 +81,9 @@ for (int gun = 0; gun < gunSayi; gun++)
                         }
                     if (eY >= 0 && sim.DalYukselt(eY, eD)) { dalSay++; continue; }
                 }
+                if (ofisAl && ofis.Kur()) continue;
+                if (ofisAl && v.ofis.sv > 0 && v.ofis.sv < OfisServisi.MaxSv && ofis.YukseltMaliyet < v.para * 0.3) { ofis.Yukselt(); continue; }
+                if (ofisAl && ofis.MasaAc()) { Not("ihale masası"); continue; }
                 if (en == null || !sim.Yukselt(en.Value)) break;
                 meta.Say(Sayac.Yukseltme, 1);
             }
@@ -106,7 +113,7 @@ for (int gun = 0; gun < gunSayi; gun++)
     Console.WriteLine($"gün {gun + 1,2}: xp {MetaServisi.Xp(v)} şehir {v.meta.sehir + 1} Sv {meta.Seviye,2}  birimler R{v.rihtim}×{v.iskele} V{v.vinc} S{v.saha} T{v.tasima}  gelir {Ekonomi.Sayi(Ekonomi.GelirSn(v))}/sn  💎{v.meta.elmas:0} ★{v.meta.yildiz}/{v.meta.yildizToplam} kaptan {v.meta.kaptanlar.Count}  sezon {mon.SezonSeviye}/30  ağaç {string.Join(",", v.meta.agac)}");
 }
 Console.WriteLine(); foreach (var s in olaylar) Console.WriteLine(s);
-Console.WriteLine($"\niskele dalı yükseltme: {dalSay}");
+Console.WriteLine($"\niskele dalı yükseltme: {dalSay}, sözleşme+ihale tamam: {v.ofis.tamamlanan}, ihale kazanılan: {v.ofis.ihaleKazanilan}, itibar {v.ofis.itibar}");
 Console.WriteLine($"\naktif oyun: {aktifSn / 3600:0.0} sa, VIP {meta.Deger(Sayac.Vip)}, soğutmalı {meta.Deger(Sayac.Sogutmali)}, konteyner {Ekonomi.Sayi(meta.Deger(Sayac.Konteyner))}");
 
 static void Geri(LimanVerisi v, Birim b) { switch (b) { case Birim.Rihtim: v.rihtim--; break; case Birim.Vinc: v.vinc--; break; case Birim.Saha: v.saha--; break; default: v.tasima--; break; } }

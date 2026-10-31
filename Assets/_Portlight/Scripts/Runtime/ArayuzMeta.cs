@@ -11,7 +11,7 @@ namespace Portlight
         static readonly Color Mor = Hex("#8A6FB0"), SatirRenk = new Color(0.94f, 0.92f, 0.89f, 1f);
         static readonly Color[] NadirRenk = { Hex("#8E8A84"), Hex("#5E9CC2"), Hex("#8A6FB0"), Hex("#D9A441") };
         RectTransform metaSerit, svDolu, panel, icerik; Text svYazi, elmasYazi, yildizYazi, rozetYazi; GameObject rozet, giris;
-        readonly Image[] sekmeArka = new Image[6];
+        readonly Image[] sekmeArka = new Image[7];
         RectTransform yatirimci; Text yatirimciYazi;
         int sekme, frOnay = -1; float panelT;
         MetaServisi Meta => Oyun?.Meta;
@@ -40,12 +40,14 @@ namespace Portlight
             Text hap = null;
             var hb = Dugme(ic, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-560, -126), new Vector2(-270, -34), "", true, () => { Haptik.Acik = !Haptik.Acik; hap.text = Dil.T(Haptik.Acik ? "haptik.acik" : "haptik.kapali"); Haptik.Oynat(Haptik.Tur.Hafif); }, Komur);
             hap = hb.GetComponentInChildren<Text>(); hap.fontSize = 28; hap.text = Dil.T(Haptik.Acik ? "haptik.acik" : "haptik.kapali");
-            float gen = (1170 - 72 - 60 - 5 * 10) / 6f;
-            for (int i = 0; i < 6; i++)
+            // sekme sırası: Görevler, Başarım, Kaptan, Ofis, Franchise, Sezon, Mağaza (Ofis = 6)
+            int[] sira = { 0, 1, 2, 6, 3, 4, 5 };
+            float gen = (1170 - 72 - 60 - 6 * 8) / 7f;
+            for (int j = 0; j < 7; j++)
             {
-                int s = i; float x = 30 + i * (gen + 10);
+                int i = sira[j], s = i; float x = 30 + j * (gen + 8);
                 var b = Dugme(ic, new Vector2(0, 1), new Vector2(0, 1), new Vector2(x, -256), new Vector2(x + gen, -156), Dil.T("sekme." + i), true, () => { sekme = s; frOnay = -1; PanelYenile(); }, Komur);
-                b.GetComponentInChildren<Text>().fontSize = 26; sekmeArka[i] = b.GetComponent<Image>();
+                b.GetComponentInChildren<Text>().fontSize = 23; sekmeArka[i] = b.GetComponent<Image>();
             }
             icerik = Kutu(ic, "Icerik", Vector2.zero, Vector2.one, new Vector2(30, 30), new Vector2(-30, -286), new Color(0, 0, 0, 0));
             panel.gameObject.SetActive(false);
@@ -90,8 +92,8 @@ namespace Portlight
         {
             panelT = 0.5f;
             for (int i = icerik.childCount - 1; i >= 0; i--) Destroy(icerik.GetChild(i).gameObject);
-            switch (sekme) { case 0: GorevSekme(); break; case 1: BasarimSekme(); break; case 2: KaptanSekme(); break; case 3: FranchiseSekme(); break; case 4: SezonSekme(); break; default: MagazaSekme(); break; }
-            for (int i = 0; i < 6; i++) sekmeArka[i].color = i == sekme ? Terra : Pasif;
+            switch (sekme) { case 0: GorevSekme(); break; case 1: BasarimSekme(); break; case 2: KaptanSekme(); break; case 3: FranchiseSekme(); break; case 4: SezonSekme(); break; case 6: OfisSekme(); break; default: MagazaSekme(); break; }
+            for (int i = 0; i < 7; i++) sekmeArka[i].color = i == sekme ? Terra : Pasif;
         }
 
         // ------------------------------------------------------------ Görevler
