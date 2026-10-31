@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="../../Assets/_Portlight/Scripts/Runtime/Ekonomi.cs" />
+    <Compile Include="../../Assets/_Portlight/Scripts/Runtime/Olaylar.cs" />
+    <Compile Include="../../Assets/_Portlight/Scripts/Runtime/Meta.cs" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,8 @@
+var ui = Portlight.PortlightOyun.Ornek.arayuz; var cv = ui.GetComponentInParent<UnityEngine.Canvas>().rootCanvas; var cam = ui.kamera;
+var rt = new UnityEngine.RenderTexture(1170, 2532, 24); var eskiMod = cv.renderMode;
+cam.targetTexture = rt; cv.renderMode = UnityEngine.RenderMode.ScreenSpaceCamera; cv.worldCamera = cam; cv.planeDistance = 1;
+UnityEngine.Canvas.ForceUpdateCanvases(); cam.Render(); UnityEngine.Canvas.ForceUpdateCanvases(); cam.Render();
+UnityEngine.RenderTexture.active = rt; var tx = new UnityEngine.Texture2D(1170, 2532, UnityEngine.TextureFormat.RGB24, false); tx.ReadPixels(new UnityEngine.Rect(0, 0, 1170, 2532), 0, 0); tx.Apply();
+System.IO.File.WriteAllBytes("DOSYA", UnityEngine.ImageConversion.EncodeToPNG(tx));
+UnityEngine.RenderTexture.active = null; cam.targetTexture = null; cv.renderMode = eskiMod; rt.Release();
+return "ok";

@@ -2,15 +2,17 @@ using System;
 
 namespace Portlight
 {
-    /// Karar anları (GDD §6.3): VIP gemi, soğutmalı kargo, fırtına. Saf C#; LimanSim'e bağlanır.
+    /// Karar anları (GDD §6.3): VIP gemi, soğutmalı kargo, fırtına, sis (şehir 2). Saf C#; LimanSim'e bağlanır.
     /// Olay teklif edilir → oyuncu seçer (ya da süre dolar) → etkisi simülasyona işlenir.
     public class OlayYoneticisi
     {
-        public enum Tur { Yok, Vip, Sogutmali, Firtina }
+        public enum Tur { Yok, Vip, Sogutmali, Firtina, Sis }
         public Tur Teklif { get; private set; } = Tur.Yok;   // ekranda bekleyen karar
         public double TeklifKalan { get; private set; }
         public double FirtinaKalan { get; private set; }      // aktif fırtına süresi
         public bool FirtinaSabit { get; private set; }
+        public double SisKalan { get; private set; }
+        public const double SisSure = 60, SisGelis = 0.5;
         public int SogutmaliLimit => 60;
         readonly LimanSim sim; readonly Random r;
         double sayac = 150;   // ilk olay ~2.5 dk sonra
@@ -33,14 +35,26 @@ namespace Portlight
                 else sim.vincCarpan = FirtinaSabit ? 0.5 : 1;
                 if (FirtinaKalan <= 0) { sim.vincCarpan = 1; Bildirim?.Invoke("fir.atlatildi"); }
             }
-            if (Teklif != Tur.Yok) { TeklifKalan -= dt; if (TeklifKalan <= 0) Sec(false); return; }
+            if (SisKalan > 0) { SisKalan -= dt; if (SisKalan <= 0) { sim.gelisCarpan = 1; Bildirim?.Invoke("sis.dagildi"); } }
+            if (Teklif != Tur.Yok)
+            {
+                TeklifKalan -= dt;
+                if (Teklif == Tur.Vip && sim.v.c.otoVip && TeklifKalan < 28) { Sec(true); Bildirim?.Invoke("vip.oto"); return; }   // rıhtım kaptanı kabul eder
+                if (TeklifKalan <= 0) Sec(false); return;
+            }
             if (!aktif) return;
             sayac -= dt; if (sayac > 0) return;
-            sayac = 240 + r.NextDouble() * 120;
-            var v = sim.v; var secenek = new System.Collections.Generic.List<Tur> { Tur.Vip };
-            if (v.rihtim >= 2) secenek.Add(Tur.Sogutmali);
-            if (v.rihtim >= 3 && FirtinaKalan <= 0) secenek.Add(Tur.Firtina);
-            TeklifEt(secenek[r.Next(secenek.Count)]);
+            var v = sim.v; var sehir = MetaServisi.Sehirler[Math.Min(v.meta?.sehir ?? 0, MetaServisi.Sehirler.Length - 1)];
+            sayac = (240 + r.NextDouble() * 120) / Math.Max(1, Math.Sqrt(v.c.vipSans));
+            // ağırlıklı seçim: VIP şansı (ağaç/kaptan) ve şehrin mekaniği (fiyort: sık soğutmalı + sis)
+            var secenek = new System.Collections.Generic.List<(Tur, double)> { (Tur.Vip, v.c.vipSans) };
+            if (v.rihtim >= 2 || v.meta?.sehir > 0) secenek.Add((Tur.Sogutmali, sehir.sogutmaliAgirlik));
+            if (v.rihtim >= 3 && FirtinaKalan <= 0) secenek.Add((Tur.Firtina, sehir.firtinaAgirlik));
+            if (sehir.sisAgirlik > 0 && SisKalan <= 0) secenek.Add((Tur.Sis, sehir.sisAgirlik));
+            double top = 0; foreach (var x in secenek) top += x.Item2;
+            double sec = r.NextDouble() * top; var tur = secenek[0].Item1;
+            foreach (var x in secenek) { if (sec < x.Item2) { tur = x.Item1; break; } sec -= x.Item2; }
+            TeklifEt(tur);
         }
 
         public void TeklifEt(Tur t) { Teklif = t; TeklifKalan = 30; TeklifGeldi?.Invoke(t); }
@@ -57,8 +71,15 @@ namespace Portlight
                     FirtinaKalan = 45; FirtinaSabit = evet;
                     if (!evet && r.NextDouble() < 0.5) { durmaSayac = 20; Bildirim?.Invoke("fir.durdu"); }
                     break;
+                case Tur.Sis:
+                    // feneri yak: 60 sn gelirin yarısına mal olur, gemiler normal gelir; bekle: gemiler yarı sıklıkta
+                    if (evet && sim.v.para >= FenerMaliyet) { sim.v.para -= FenerMaliyet; Bildirim?.Invoke("sis.fener"); }
+                    else { SisKalan = SisSure; sim.gelisCarpan = SisGelis; }
+                    break;
             }
         }
+
+        public double FenerMaliyet => Math.Ceiling(Ekonomi.GelirSn(sim.v) * 30);
 
         void GemiBosaldi(LimanSim.GemiOzet o)
         {

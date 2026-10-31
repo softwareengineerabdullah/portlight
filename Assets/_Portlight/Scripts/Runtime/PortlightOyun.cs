@@ -20,6 +20,7 @@ namespace Portlight
         public LimanVerisi Veri { get; private set; }
         public LimanSim Sim { get; private set; }
         public OlayYoneticisi Olay { get; private set; }
+        public MetaServisi Meta { get; private set; }
         const string KAYIT = "portlight.v1";
         float kayitT, sahaGorselT;
         readonly System.Random r = new();
@@ -38,7 +39,8 @@ namespace Portlight
         {
             Ornek = this;
             Veri = Yukle();
-            Sim = new LimanSim(Veri);
+            Meta = new MetaServisi(Veri);   // eski kaydı göç ettirir, çarpanları hesaplar
+            Sim = new LimanSim(Veri); Meta.Bagla(Sim);
             Sim.GemiGeldi += GemiGeldi;
             Sim.GemiAyrildi += () => aktifGemi?.Ayril();
             Olay = new OlayYoneticisi(Sim);
@@ -48,6 +50,7 @@ namespace Portlight
         void Start()
         {
             CevrimdisiUygula();
+            GunKontrol();
             for (int i = 0; i < 10; i++) IsciUret(true);
             for (int i = 0; i < 4; i++) SehirAraci(true);
             TekneUret("Yelkenli", new Vector3(6, -0.4f, 13), 4.5f); TekneUret("Yelkenli", new Vector3(-3, -0.4f, 17), 6f); TekneUret("Balikci", new Vector3(-10, -0.42f, 6), 3.5f);
@@ -58,24 +61,46 @@ namespace Portlight
         void Update()
         {
             float dt = Time.deltaTime;
-            Sim.Adim(dt); Olay.aktif = Veri.ftue >= 5; Olay.Adim(dt);
+            Sim.Adim(dt); Olay.aktif = Veri.ftue >= 5; Olay.Adim(dt); Meta.Adim();
+            OtoIsler(dt);
             GemiGuncelle(dt); VincGuncelle(dt); TasimaGuncelle(dt); SehirGuncelle(dt); IsciGuncelle(dt); TekneGuncelle(dt);
             sahaGorselT -= dt; if (sahaGorselT <= 0) { sahaGorselT = 0.2f; SahaGorsel(); }
             kayitT += dt; if (kayitT > 5) { kayitT = 0; Kaydet(); }
+            gunT += dt; if (gunT > 30) { gunT = 0; GunKontrol(); }   // gece yarısını geçen oturum
         }
         void OnApplicationPause(bool p) { if (p) Kaydet(); }
         void OnApplicationQuit() => Kaydet();
 
         // ------------------------------------------------------------ oyuncu eylemleri (arayüz çağırır)
-        public double KasaTopla() { var k = Sim.KasaTopla(); if (k > 0) { arayuz?.Yazi($"+${Ekonomi.Sayi(k)}", new Color(0.25f, 0.55f, 0.4f)); FtueIlerle(1); } return k; }
+        public double KasaTopla() { var k = Sim.KasaTopla(); if (k > 0) { Meta.Say(Sayac.KasaTopla, 1); arayuz?.Yazi($"+${Ekonomi.Sayi(k)}", new Color(0.25f, 0.55f, 0.4f)); FtueIlerle(1); } return k; }
         public bool kaldirmaDenendi;
         /// Mükemmel kaldırma: oyuncu doğru anda dokunursa bu gemi %20 hızlı boşalır.
-        public void KaldirmaSonuc(bool basarili) { kaldirmaDenendi = true; if (basarili) Sim.kaldirmaBonus = 1.2; arayuz?.Yazi(Dil.T(basarili ? "kaldir.mukemmel" : "kaldir.kacti"), basarili ? new Color(0.25f, 0.55f, 0.4f) : new Color(0.45f, 0.45f, 0.5f)); if (FtueIlerle(3)) Olay.TeklifEt(OlayYoneticisi.Tur.Vip); }
+        public void KaldirmaSonuc(bool basarili) { kaldirmaDenendi = true; if (basarili) { Sim.kaldirmaBonus = 1.2; Meta.Say(Sayac.Kaldirma, 1); } arayuz?.Yazi(Dil.T(basarili ? "kaldir.mukemmel" : "kaldir.kacti"), basarili ? new Color(0.25f, 0.55f, 0.4f) : new Color(0.45f, 0.45f, 0.5f)); if (FtueIlerle(3)) Olay.TeklifEt(OlayYoneticisi.Tur.Vip); }
         public void OlaySec(bool evet) { Olay.Sec(evet); FtueIlerle(4); }
         /// İlk 10 dakika: beklenen adım tamamlandıysa bir sonrakine geçer.
         public bool FtueIlerle(int adim) { if (Veri.ftue != adim) return false; Veri.ftue++; Kaydet(); return true; }
         public Vector3 GemiDunyaKonum => aktifGemi != null && aktifGemi.go ? aktifGemi.go.transform.position + Vector3.up * 3f : Vector3.zero;
-        public bool Yukselt(Birim b) { var ok = Sim.Yukselt(b); if (ok) { VincleriGuncelle(); FtueIlerle(2); Kaydet(); } return ok; }
+        public bool Yukselt(Birim b) { var ok = Sim.Yukselt(b); if (ok) { Meta.Say(Sayac.Yukseltme, 1); VincleriGuncelle(); FtueIlerle(2); Kaydet(); } return ok; }
+        /// Franchise: limanı sat, ★ al, hedef şehirde baştan başla (sahnedeki görseller sıfırlanır).
+        public bool Franchise(int sehir) { if (!Meta.Franchise(sehir)) return false; GorselSifirla(); Kaydet(); return true; }
+
+        // ------------------------------------------------------------ kaptan otomasyonu + günlük işler
+        float otoKasaT, otoKaldirT;
+        void OtoIsler(float dt)
+        {
+            var c = Veri.c;
+            // vinç operatörü: yanaşan her gemide mükemmel kaldırmayı %70 başarıyla kendisi dener
+            if (c.otoKaldirma && !kaldirmaDenendi && Sim.asama == LimanSim.GemiAsama.Yanasik && Veri.ftue >= 5) { otoKaldirT += dt; if (otoKaldirT > 1.5f) { otoKaldirT = 0; KaldirmaSonuc(r.NextDouble() < 0.7); } }
+            // liman müdürü: kasayı 20 sn'de bir toplar
+            if (c.otoKasa && Veri.ftue >= 5) { otoKasaT += dt; if (otoKasaT > 20) { otoKasaT = 0; var k = Sim.KasaTopla(); if (k > 0) Meta.Say(Sayac.KasaTopla, 1); } }
+        }
+        public static long YerelGun() { var n = DateTimeOffset.Now; return (n.ToUnixTimeSeconds() + (long)n.Offset.TotalSeconds) / 86400; }
+        float gunT;
+        void GunKontrol()
+        {
+            var gun = YerelGun(); Meta.GorevKontrol(gun);
+            var o = Meta.GirisKontrol(gun, r); if (o.HasValue && Veri.ftue >= 5) arayuz?.GirisGoster(o.Value);
+        }
         public Birim Darbogaz => Ekonomi.Darbogaz(Veri, Sim.SahaDoluluk);
 
         // ------------------------------------------------------------ kayıt + çevrimdışı
@@ -92,7 +117,16 @@ namespace Portlight
             var k = Ekonomi.CevrimdisiKazanc(Veri, sn); if (k < 1) return;
             Veri.kasa += k; Veri.toplam += k; arayuz?.CevrimdisiGoster(k, sn);
         }
-        public void Sifirla() { PlayerPrefs.DeleteKey(KAYIT); Veri.para = Veri.kasa = Veri.toplam = 0; Veri.ftue = 0; Veri.rihtim = Veri.vinc = Veri.saha = Veri.tasima = 1; VincleriGuncelle(); }
+        public void Sifirla() { PlayerPrefs.DeleteKey(KAYIT); Veri.para = Veri.kasa = Veri.toplam = 0; Veri.ftue = 0; Veri.rihtim = Veri.vinc = Veri.saha = Veri.tasima = 1; Veri.meta = new MetaVerisi(); Meta.Hesapla(); VincleriGuncelle(); }
+        /// Franchise sonrası: rıhtımdaki gemi, araçlar ve vinç durumu baştan.
+        void GorselSifirla()
+        {
+            if (aktifGemi != null) { Destroy(aktifGemi.go); aktifGemi = null; }
+            foreach (var a in tasiyicilar) Destroy(a.go); tasiyicilar.Clear();
+            Sim.asama = LimanSim.GemiAsama.Yok; Sim.saha = 0; Sim.gemiKalan = 0; Sim.kuyruk = 0;
+            for (int i = 0; i < vincArabalari.Length; i++) { if (vincDurum[i]?.yuk) Destroy(vincDurum[i].yuk); vincDurum[i] = null; }
+            VincleriGuncelle();
+        }
 
         // ------------------------------------------------------------ GEMİLER
         class Gemi
@@ -180,7 +214,7 @@ namespace Portlight
         {
             if (vincDurum == null) return;
             int aktif = Ekonomi.VincSayisi(Veri.vinc);
-            float hiz = (float)Ekonomi.VincHiz(Veri.vinc) / aktif;               // vinç başına konteyner/sn
+            float hiz = (float)Ekonomi.VincHizV(Veri) / aktif;               // vinç başına konteyner/sn
             float dongu = Mathf.Clamp(1f / Mathf.Max(0.01f, hiz), 1.6f, 4.2f);   // görsel döngü süresi
             for (int i = 0; i < vincArabalari.Length && i < aktif; i++)
             {
@@ -234,7 +268,7 @@ namespace Portlight
 
         void TasimaGuncelle(float dt)
         {
-            double hiz = Ekonomi.TasimaHiz(Veri.tasima);
+            double hiz = Ekonomi.TasimaHizV(Veri);
             tasimaT -= dt;
             if (tasimaT <= 0 && Sim.saha > 0.5 && tasiyicilar.Count < 2 + Veri.tasima / 4)
             {
