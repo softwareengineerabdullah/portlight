@@ -30,7 +30,7 @@ namespace Portlight
             var devam = Metin(perde, "Devam", Dil.T("reh.devam"), 28, new Color(1, 1, 1, 0), TextAnchor.MiddleCenter, Vector2.zero, new Vector2(400, 50), false);
             devam.rectTransform.anchorMin = devam.rectTransform.anchorMax = new Vector2(0.5f, 0.5f); devam.rectTransform.anchoredPosition = new Vector2(0, -320);
             kart.localScale = new Vector3(0, 1, 1);
-            Haptik.Oynat(t.nadir >= Nadirlik.Epik ? Haptik.Tur.Sert : Haptik.Tur.Orta);
+            Haptik.Oynat(t.nadir >= Nadirlik.Epik ? Haptik.Tur.Sert : Haptik.Tur.Orta); SesServisi.Cal("sandik");
             // perde (200 ms) → ışık (400 ms) → kart döner (400 ms) → dokun
             Tw(0.2f, u => { if (perde) perde.GetComponent<Image>().color = new Color(0.08f, 0.09f, 0.12f, 0.72f * u); });
             Tw(0.6f, u =>

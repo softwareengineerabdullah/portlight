@@ -190,6 +190,7 @@ namespace Portlight
             ["etk.ad.5"] = ("Gece Vardiyası", "Night Shift"), ["etk.kural.5"] = ("20:00-06:00 arası gelir +%50", "Income +50% from 20:00 to 06:00"),
             ["etk.ad.6"] = ("Lüks Ticaret", "Luxury Trade"), ["etk.kural.6"] = ("VIP gemiler 3 kat sık", "VIP ships three times as often"),
             ["etk.ad.7"] = ("Sanayi Hamlesi", "Industrial Push"), ["etk.kural.7"] = ("Taşıma yükseltmeleri %15 ucuz, taşıma %10 hızlı", "Haulage upgrades 15% cheaper, haulage 10% faster"),
+            ["ses.0"] = ("Ses açık", "Sound on"), ["ses.1"] = ("Müzik kapalı", "Music off"), ["ses.2"] = ("Ses kapalı", "Sound off"),
             ["vip.oto"] = ("Filo kaptanı VIP gemiyi öne aldı", "Fleet captain docked the VIP ship"),
             ["sis.baslik"] = ("Sis çöktü", "Fog rolls in"), ["sis.metin"] = ("Feneri yak (${0}) ya da gemiler 60 sn seyrek gelsin", "Light the beacon (${0}) or ships arrive slower for 60 s"),
             ["sis.evet"] = ("Feneri yak", "Light it"), ["sis.hayir"] = ("Bekle", "Wait"), ["sis.fener"] = ("Fener yandı, gemiler yolunu buluyor", "Beacon lit, ships find their way"), ["sis.dagildi"] = ("Sis dağıldı", "The fog lifted"),

@@ -95,7 +95,7 @@ namespace Portlight
             if (s == OfisServisi.Sonuc.Kabul)
             {
                 // kabul: baş sallar (2 × 150 ms), altın halka, "+$" süzülür, 900 ms sonra kapanır
-                pzKilit = true; Haptik.Oynat(Haptik.Tur.Basari); pzBust.sprite = Resources.Load<Sprite>($"Musteri/m{m.tip}_1");
+                pzKilit = true; Haptik.Oynat(Haptik.Tur.Basari); SesServisi.Cal("anlasma"); pzBust.sprite = Resources.Load<Sprite>($"Musteri/m{m.tip}_1");
                 Tw(0.3f, u => { if (pzBustRT) pzBustRT.anchoredPosition = new Vector2(0, -Mathf.Sin(u * Mathf.PI * 2) * 10); }, x => x);
                 var halka = (RectTransform)pzBustRT.parent; Halka((RectTransform)halka.parent, halka.anchoredPosition + new Vector2(0, -190), 420, new Color(Altin.r, Altin.g, Altin.b, 0.6f));
                 Suzul((RectTransform)halka.parent, new Vector2(0, 120), "+$" + Ekonomi.Sayi(Oyun.Veri.ofis.sozlesmeler[^1].odeme), Yesil, 52);

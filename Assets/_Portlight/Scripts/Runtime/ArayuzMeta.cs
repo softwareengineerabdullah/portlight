@@ -40,6 +40,9 @@ namespace Portlight
             Text hap = null;
             var hb = Dugme(ic, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-560, -126), new Vector2(-270, -34), "", true, () => { Haptik.Acik = !Haptik.Acik; hap.text = Dil.T(Haptik.Acik ? "haptik.acik" : "haptik.kapali"); Haptik.Oynat(Haptik.Tur.Hafif); }, Komur);
             hap = hb.GetComponentInChildren<Text>(); hap.fontSize = 28; hap.text = Dil.T(Haptik.Acik ? "haptik.acik" : "haptik.kapali");
+            Text sesY = null;
+            var sb = Dugme(ic, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-850, -126), new Vector2(-580, -34), "", true, () => { SesServisi.Ayar = (SesServisi.Ayar + 1) % 3; sesY.text = Dil.T("ses." + SesServisi.Ayar); }, Komur);
+            sesY = sb.GetComponentInChildren<Text>(); sesY.fontSize = 28; sesY.text = Dil.T("ses." + SesServisi.Ayar);
             // sekme sırası: Görevler, Başarım, Kaptan, Ofis, Franchise, Sezon, Mağaza (Ofis = 6)
             int[] sira = { 0, 1, 2, 6, 3, 4, 5 };
             float gen = (1170 - 72 - 60 - 6 * 8) / 7f;
@@ -349,7 +352,7 @@ namespace Portlight
         RectTransform Dugme(RectTransform p, Vector2 aMin, Vector2 aMax, Vector2 oMin, Vector2 oMax, string yazi, bool aktif, UnityAction f, Color? renk = null)
         {
             var b = Kutu(p, "Dugme", aMin, aMax, oMin, oMax, aktif ? renk ?? Terra : Pasif);
-            var btn = b.gameObject.AddComponent<Button>(); btn.interactable = aktif; btn.onClick.AddListener(f);
+            var btn = b.gameObject.AddComponent<Button>(); btn.interactable = aktif; btn.onClick.AddListener(() => SesServisi.Cal("tik", 0.5f)); btn.onClick.AddListener(f);
             var t = Metin(b, "Y", yazi, 32, Color.white, TextAnchor.MiddleCenter, Vector2.zero, Vector2.zero, true, false, true); t.horizontalOverflow = HorizontalWrapMode.Wrap;
             return b;
         }

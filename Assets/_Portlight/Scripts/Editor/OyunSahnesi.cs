@@ -62,6 +62,16 @@ public static class OyunSahnesi
         for (int s = 2; s < SehirGorunum.SehirSayisi; s++) sg.ogle[s] = HedefEkran.SehirOgle(s);
         oyun.gorunum = sg;
 
+        // ---- ses: efektler, ortam döngüleri, şehir müzikleri (Tools/Ses/portlight_ses.py)
+        const string SES = "Assets/_Portlight/Audio/";
+        foreach (var yol in Directory.GetFiles(SES + "Muzik", "*.ogg")) { var im = (AudioImporter)AssetImporter.GetAtPath(yol); var ay = im.defaultSampleSettings; ay.loadType = AudioClipLoadType.Streaming; ay.compressionFormat = AudioCompressionFormat.Vorbis; ay.quality = 0.6f; im.defaultSampleSettings = ay; im.SaveAndReimport(); }
+        var sesS = kok.AddComponent<SesServisi>(); sesS.efektler.Clear();
+        foreach (var yol in Directory.GetFiles(SES + "Efekt", "*.wav")) sesS.efektler.Add(new SesServisi.Klip { ad = Path.GetFileNameWithoutExtension(yol), klip = AssetDatabase.LoadAssetAtPath<AudioClip>(yol) });
+        string[] muzik = { "ege", "fiyort", "mercan", "col", "kanal", "teras" };
+        for (int i = 0; i < muzik.Length; i++) sesS.muzikler[i] = AssetDatabase.LoadAssetAtPath<AudioClip>(SES + "Muzik/" + muzik[i] + ".ogg");
+        sesS.dalga = AssetDatabase.LoadAssetAtPath<AudioClip>(SES + "Ortam/dalga.ogg"); sesS.yagmur = AssetDatabase.LoadAssetAtPath<AudioClip>(SES + "Ortam/yagmur.ogg"); sesS.vinc = AssetDatabase.LoadAssetAtPath<AudioClip>(SES + "Ortam/vinc.ogg");
+        oyun.ses = sesS;
+
         // ---- hava görselleri (yağmur, kar, sis): yumuşak daire dokulu saydam parçacık malzemesi
         var hava = new GameObject("Hava").AddComponent<HavaEfekt>(); hava.parcacik = ParcacikMalzeme(); hava.gunes = gun.gunes; hava.volume = gun.volume;
 

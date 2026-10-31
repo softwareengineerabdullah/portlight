@@ -17,6 +17,8 @@ namespace Portlight
         public ArayuzUI arayuz;
         public GunDongusu gun;
         public SehirGorunum gorunum;
+        public SesServisi ses;
+        HavaEfekt hava; public HavaEfekt Hava => hava ? hava : hava = FindAnyObjectByType<HavaEfekt>();
         [System.NonSerialized] public float dalga = 1;   // HavaEfekt: fırtınada gemiler daha çok sallanır
 
         public LimanVerisi Veri { get; private set; }
@@ -62,7 +64,7 @@ namespace Portlight
             // etkinlik puanları ve Seyir Defteri mühürleri
             Sim.GemiAyrildi += () => Etkinlik.Ekle(EtkinlikServisi.GemiPuan, Simdi());
             Sim.GemiBosaldi += o => { if (o.vip) DefterEkle(Defter.Kont("vip")); if (o.sogutmali && o.zamaninda) DefterEkle(Defter.Kont("sog")); };
-            Olay.TeklifGeldi += t => DefterEkle(Defter.Olay(t));
+            Olay.TeklifGeldi += t => { DefterEkle(Defter.Olay(t)); SesServisi.Cal("olay", 0.8f); };
             Olay.Bildirim += b => { if (b.StartsWith("teh.")) DefterEkle(Defter.Kont("teh")); if (b.StartsWith("acele.basari")) DefterEkle(Defter.Kont("acele")); };
             Ofis.Bildirim += b => { if (b.StartsWith("soz.tamam")) Etkinlik.Ekle(EtkinlikServisi.SozlesmePuan, Simdi()); if (b.StartsWith("ihale.tamam")) Etkinlik.Ekle(EtkinlikServisi.IhalePuan, Simdi()); };
             Application.targetFrameRate = 60;
@@ -82,7 +84,7 @@ namespace Portlight
             GunKontrol();
             for (int i = 0; i < 10; i++) IsciUret(true);
             for (int i = 0; i < 4; i++) SehirAraci(true);
-            gorunum?.Uygula(Veri.meta.sehir);
+            gorunum?.Uygula(Veri.meta.sehir); ses?.SehirMuzik(Veri.meta.sehir);
             TekneUret("Yelkenli", Vector3.zero, 0); TekneUret("Yelkenli", Vector3.zero, 0); TekneUret("Balikci", Vector3.zero, 0); TekneleriYerlestir();
             for (int i = 0; i < vincArabalari.Length; i++) vincListe.Add(new VincDurum { araba = vincArabalari[i], yer = 0, sahne = i });
             for (int i = 1; i < Ekonomi.Iskele(Veri); i++) { if (Ekonomi.IskeleHazir(Veri, i)) IskeleGorsel(i, false); else Santiye(i); }
@@ -114,10 +116,10 @@ namespace Portlight
         void OnApplicationQuit() => Kaydet();
 
         // ------------------------------------------------------------ oyuncu eylemleri (arayüz çağırır)
-        public double KasaTopla() { var k = Sim.KasaTopla(); if (k > 0) { Meta.Say(Sayac.KasaTopla, 1); Haptik.Oynat(Haptik.Tur.Hafif); arayuz?.Yazi($"+${Ekonomi.Sayi(k)}", new Color(0.25f, 0.55f, 0.4f)); arayuz?.KasaToplandi(); FtueIlerle(1); } return k; }
+        public double KasaTopla() { var k = Sim.KasaTopla(); if (k > 0) { Meta.Say(Sayac.KasaTopla, 1); Haptik.Oynat(Haptik.Tur.Hafif); arayuz?.Yazi($"+${Ekonomi.Sayi(k)}", new Color(0.25f, 0.55f, 0.4f)); arayuz?.KasaToplandi(); SesServisi.Cal("kasa"); FtueIlerle(1); } return k; }
         public bool kaldirmaDenendi;
         /// Mükemmel kaldırma: oyuncu doğru anda dokunursa bu gemi %20 hızlı boşalır.
-        public void KaldirmaSonuc(bool basarili) { kaldirmaDenendi = true; if (basarili) { Sim.kaldirmaBonus = 1.2; Meta.Say(Sayac.Kaldirma, 1); Etkinlik.Ekle(EtkinlikServisi.KaldirmaPuan, Simdi()); if (!Veri.c.otoKaldirma) { Haptik.Oynat(Haptik.Tur.Orta); arayuz?.KaldirmaParla(); Camera.main?.GetComponent<KameraKontrol>()?.Sars(0.06f, 0.15f); } } arayuz?.Yazi(Dil.T(basarili ? "kaldir.mukemmel" : "kaldir.kacti"), basarili ? new Color(0.25f, 0.55f, 0.4f) : new Color(0.45f, 0.45f, 0.5f)); if (FtueIlerle(3)) Olay.TeklifEt(OlayYoneticisi.Tur.Vip); }
+        public void KaldirmaSonuc(bool basarili) { kaldirmaDenendi = true; if (basarili) { Sim.kaldirmaBonus = 1.2; Meta.Say(Sayac.Kaldirma, 1); Etkinlik.Ekle(EtkinlikServisi.KaldirmaPuan, Simdi()); if (!Veri.c.otoKaldirma) { Haptik.Oynat(Haptik.Tur.Orta); arayuz?.KaldirmaParla(); Camera.main?.GetComponent<KameraKontrol>()?.Sars(0.06f, 0.15f); } } SesServisi.Cal(basarili ? "kaldir_mukemmel" : "kaldir_kacti", basarili ? 0.9f : 0.6f); arayuz?.Yazi(Dil.T(basarili ? "kaldir.mukemmel" : "kaldir.kacti"), basarili ? new Color(0.25f, 0.55f, 0.4f) : new Color(0.45f, 0.45f, 0.5f)); if (FtueIlerle(3)) Olay.TeklifEt(OlayYoneticisi.Tur.Vip); }
         public void OlaySec(bool evet) { Haptik.Oynat(Haptik.Tur.Sert); Olay.Sec(evet); Etkinlik.Karar(Simdi()); FtueIlerle(4); }
         /// İlk 10 dakika: beklenen adım tamamlandıysa bir sonrakine geçer.
         public bool FtueIlerle(int adim) { if (Veri.ftue != adim) return false; Veri.ftue++; Kaydet(); return true; }
@@ -128,7 +130,7 @@ namespace Portlight
         public bool IskeleKur()
         {
             if (!Sim.IskeleKur()) return false;
-            int i = Ekonomi.Iskele(Veri) - 1; Meta.Say(Sayac.Yukseltme, 1); Haptik.Oynat(Haptik.Tur.Orta);
+            int i = Ekonomi.Iskele(Veri) - 1; Meta.Say(Sayac.Yukseltme, 1); Haptik.Oynat(Haptik.Tur.Orta); SesServisi.Cal("insaat", 0.8f);
             if (Ekonomi.IskeleHazir(Veri, i)) IskeleGorsel(i, true); else Santiye(i);
             KameraSinir(); Camera.main?.GetComponent<KameraKontrol>()?.Odakla(new Vector3(IskeleX(i), 0, -2));
             arayuz?.IskeleKartAc(i); Kaydet(); return true;
@@ -136,7 +138,7 @@ namespace Portlight
         public bool DalYukselt(int yer, int dal)
         {
             if (!Sim.DalYukselt(yer, dal)) return false;
-            Meta.Say(Sayac.Yukseltme, 1); Haptik.Oynat(Haptik.Tur.Orta); Kaydet(); return true;
+            Meta.Say(Sayac.Yukseltme, 1); Haptik.Oynat(Haptik.Tur.Orta); SesServisi.Cal("insaat", 0.8f); Kaydet(); return true;
         }
         /// Süren inşaatı elmasla hemen bitirir.
         public bool InsaatElmasla()
@@ -145,7 +147,7 @@ namespace Portlight
             Veri.meta.elmas -= c; Sim.InsaatBitir(); return true;
         }
         /// Franchise: limanı sat, ★ al, hedef şehirde baştan başla (sahnedeki görseller sıfırlanır).
-        public bool Franchise(int sehir) { int acik = Veri.meta.acikSehir; if (!Meta.Franchise(sehir)) return false; if (Veri.meta.acikSehir > acik) Mon.SehirAcildi(Simdi()); Haptik.Oynat(Haptik.Tur.Basari); GorselSifirla(); gorunum?.Uygula(Veri.meta.sehir); TekneleriYerlestir(); Kaydet(); return true; }
+        public bool Franchise(int sehir) { int acik = Veri.meta.acikSehir; if (!Meta.Franchise(sehir)) return false; if (Veri.meta.acikSehir > acik) Mon.SehirAcildi(Simdi()); Haptik.Oynat(Haptik.Tur.Basari); GorselSifirla(); gorunum?.Uygula(Veri.meta.sehir); ses?.SehirMuzik(Veri.meta.sehir); TekneleriYerlestir(); Kaydet(); return true; }
 
         // ------------------------------------------------------------ ödüllü reklam + mağaza
         /// Ödüllü reklam: Liman İzni varsa izlemeden, yoksa reklam bitince ödül. tutar: çevrimdışı ×2 için ek kazanç.
@@ -277,7 +279,7 @@ namespace Portlight
             if (renk["govde"] == renk["serit"]) renk["serit"] = "beyaz";
             DefterEkle(Defter.Gemi(s, renk["govde"]));
             int yer = Sim.sonOlayYer; float z = 0.45f + SinifW[s] / 2f, y = -0.6f, xHedef = IskeleX(yer), x0 = xHedef - 40;
-            var go = katalog.Uret(SinifModel[s], dinamik, new Vector3(x0, y, 12), 0, renk);
+            var go = katalog.Uret(SinifModel[s], dinamik, new Vector3(x0, y, 12), 0, renk); SesServisi.Duduk();
             var g = new Gemi { go = go, x0 = x0, xHedef = xHedef, z = z, y = y, durum = 0, L = SinifL[s], yer = yer };
             // güverte yükü: sınıfa göre sıra/en/kat
             float guverte = SinifH[s] + 0.02f; int en = Mathf.FloorToInt((SinifW[s] - 0.3f) / 0.52f); int kat = s == 0 ? 2 : 3;
@@ -541,7 +543,7 @@ namespace Portlight
 
         void InsaatBitti(int yer, int dal)
         {
-            Haptik.Oynat(Haptik.Tur.Basari);
+            Haptik.Oynat(Haptik.Tur.Basari); SesServisi.Cal("kilometre", 0.8f);
             TozBulutu(new Vector3(IskeleX(yer) - 6, 0.4f, -2.5f), 40, new Color(0.86f, 0.8f, 0.72f, 0.55f));
             if (dal == Ekonomi.DalYeni)
             {
@@ -597,7 +599,7 @@ namespace Portlight
         {
             var bas = y.transform.position; var hedef = new Vector3(bas.x + (float)(r.NextDouble() - 0.5) * 2, 0, -4.2f); float t = 0;
             while (t < 1) { t += Time.deltaTime / 1.1f; var e = t * t * (3 - 2 * t); y.transform.position = Vector3.Lerp(bas, hedef, e) + Vector3.up * Mathf.Sin(t * Mathf.PI) * 0.4f * (1 - t); y.transform.localScale = Vector3.one * (1 - Mathf.Clamp01((t - 0.75f) / 0.25f)); yield return null; }
-            Destroy(y);
+            Destroy(y); SesServisi.Cal("konteyner", 0.28f, 0.18f);
         }
 
         // ------------------------------------------------------------ SAHA (istif görselleri doluluğu yansıtır)

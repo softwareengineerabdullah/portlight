@@ -196,6 +196,7 @@ namespace Portlight
         void Bildirim(string m)
         {
             var p = m.Split('|'); var metin = p[0] == "etk.yeni" ? Dil.T("etk.yeni", Dil.T("etk.ad." + p[1])) : p.Length > 1 ? Dil.T(p[0], p[1]) : Dil.T(p[0]);
+            if (p[0] is "sv.odul" or "fr.acik" or "soz.tamam" or "ihale.tamam") SesServisi.Cal("kilometre", 0.7f);
             Yazi(metin, p[0].StartsWith("vip") || p[0].StartsWith("fr.") ? Altin : p[0] == "sog.basari" ? Buz : p[0].StartsWith("kap.") || p[0].StartsWith("sv.") ? Terra : Komur);
         }
 
@@ -238,6 +239,7 @@ namespace Portlight
         /// Yükseltme: düğme içe göçer (50 ms), seviye yazısı aşağıdan gelir (200 ms ease-out-back), kartın altından toz.
         void Vurgula(Kart k)
         {
+            SesServisi.Cal("yukselt", 0.7f);
             k.arka.transform.localScale = Vector3.one * 1.04f; var b = k.btnArka.transform;
             Tw(0.05f, u => { if (b) b.localScale = Vector3.one * Mathf.Lerp(1, 0.94f, u); }, x => x);
             Tw(0.25f, u => { if (b && u > 0.2f) b.localScale = Vector3.one * Mathf.Lerp(0.94f, 1, (u - 0.2f) / 0.8f); }, x => x);

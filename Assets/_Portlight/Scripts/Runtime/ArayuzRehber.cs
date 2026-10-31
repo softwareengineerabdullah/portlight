@@ -47,7 +47,7 @@ namespace Portlight
         void Goster(string metin)
         {
             ftueGosterim = false; rehberYazi.text = metin; rehberDevam.enabled = true;
-            rehber.gameObject.SetActive(true); rehber.SetAsLastSibling(); rehber.localScale = Vector3.one * 0.94f; Haptik.Oynat(Haptik.Tur.Hafif);
+            rehber.gameObject.SetActive(true); rehber.SetAsLastSibling(); rehber.localScale = Vector3.one * 0.94f; Haptik.Oynat(Haptik.Tur.Hafif); SesServisi.Cal("tik", 0.4f);
         }
         void Sonraki()
         {
