@@ -6,7 +6,7 @@ using static TS;
 
 // Portlight hedef ekranı: Blender modelleri (Art/Models/*.fbx) + seçilebilir renk paleti (A/B/C).
 // Eksenler: Unity +Z = deniz, −Z = kara; rıhtım kenarı z = 0. Menü: Portlight > Hedef Ekranı > Palet A/B/C
-public static class HedefEkran
+public static partial class HedefEkran
 {
     const string MODEL = "Assets/_Portlight/Art/Models/";
     /// Oyun sahnesi kurulurken true: hareketli nesneler (ana gemi, yoldaki tırlar, asılı konteyner) eklenmez, saha konteynerleri listelenir.
@@ -18,6 +18,7 @@ public static class HedefEkran
         public string ad; public Dictionary<string, (string, string)> renk;
         public string suSig, suDerin, gunes, ambUst, ambUfuk, ambAlt, gokUst, gokUfuk, gokAlt, sis; public Vector3 gunesAci; public float gunesGuc;
         public float poz, kontrast, doyg, sicak, bloom;
+        public bool fiyort; public float sisBas = 70, sisSon = 170;
     }
     static readonly Palet A = new Palet   // Ege öğleden sonrası: daha derin koyular, daha temiz açıklar, belirgin değer kontrastı
     {
@@ -119,12 +120,13 @@ public static class HedefEkran
         K("tas", new Vector3(11.5f, -0.35f, 2.6f), new Vector3(3.2f, 0.7f, 1.1f)); K("tas", new Vector3(13.2f, -0.35f, 4.6f), new Vector3(1.1f, 0.7f, 5.0f));
         foreach (var (x, z, ry) in new[] { (10.6f, 3.4f, 0f), (12.4f, 3.5f, 40f), (14.0f, 3.6f, 90f), (14.0f, 5.6f, 120f), (12.4f, 6.6f, 200f) }) Model("Kaya", new Vector3(x, -0.45f, z), ry, null, 0.9f);
         Model("Fener", new Vector3(13.2f, 0, 6.4f), 0);
+        if (p.fiyort) Fiyort();
 
         // ---- gemiler ve tekneler
         if (!OyunModu) { var gemi = Model("Gemi", new Vector3(0.6f, -0.6f, 3.2f), 0); GemiYuk(gemi.transform, 0.95f, new[] { 2, 3, 0, 1, 3, 2, 3 }); }
         var g2 = Model("Gemi", new Vector3(-9.5f, -0.5f, 12.5f), 12, null, 0.8f); GemiYuk(g2.transform, 0.95f, new[] { 2, 2, 3, 3, 2, 3, 2 });
         Model("Romorkor", new Vector3(7.6f, -0.62f, 5.6f), -150); Model("Romorkor", new Vector3(-6.8f, -0.62f, 10.6f), 30);
-        if (!OyunModu) { Model("Yelkenli", new Vector3(5.5f, -0.4f, 12.5f), 25); Model("Yelkenli", new Vector3(-1.5f, -0.4f, 17f), -35, null, 0.9f); Model("Balikci", new Vector3(-11.5f, -0.42f, 4.5f), 60); }
+        if (!OyunModu) { Model("Yelkenli", new Vector3(5.5f, -0.4f, p.fiyort ? 10.5f : 12.5f), 25); if (!p.fiyort) Model("Yelkenli", new Vector3(-1.5f, -0.4f, 17f), -35, null, 0.9f); Model("Balikci", new Vector3(-11.5f, -0.42f, 4.5f), 60); }
         else Model("MobilVinc", new Vector3(9.0f, 0, -1.6f), 200, "okra");
         Model("Samandira", new Vector3(8.6f, -0.42f, 8.4f), 0, "terra"); Model("Samandira", new Vector3(10.4f, -0.42f, 9.8f), 0, "adacayi");
 
@@ -147,7 +149,7 @@ public static class HedefEkran
         foreach (var (x, z, h) in new[] { (-12.0f, -15.0f, 1.8f), (-11.2f, -14.6f, 1.2f), (11.8f, -15.2f, 2.0f), (12.6f, -14.4f, 1.4f), (-1.5f, -15.6f, 1.6f), (-0.8f, -15.1f, 1.1f) })
             Koni(h > 1.5f ? "petrol" : "adacayi", new Vector3(x, -0.12f, z), 0.38f, h);
 
-        Ortam(p.gunes, p.gunesAci, p.gunesGuc, p.ambUst, p.ambUfuk, p.ambAlt, p.gokUst, p.gokUfuk, p.gokAlt, p.sis, 70, 170);
+        Ortam(p.gunes, p.gunesAci, p.gunesGuc, p.ambUst, p.ambUfuk, p.ambAlt, p.gokUst, p.gokUfuk, p.gokAlt, p.sis, p.sisBas, p.sisSon);
         Kamera(15.5f, new Vector3(1.6f, 0.4f, -2.2f));
         Post(p.poz, p.kontrast, p.doyg, p.sicak, p.bloom, 0.16f);
         AssetDatabase.SaveAssets();

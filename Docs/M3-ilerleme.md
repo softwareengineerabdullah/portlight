@@ -36,3 +36,5 @@ Görsel kural (Abdullah, 31 Ekim gecesi): yeni görsel tasarım (şehir 2 görü
 - Saf C# dosyaları (Ekonomi, Olaylar, Meta) Unity dışında `dotnet` ile de derlenir: denge simülasyonu `Tools/DengeSim/`.
 - Testler (açık editörde): `unity command --project-path ~/Desktop/Oyunlar/unity/portlight --caller plugin --skill unity-cli --timeout 300 test run --mode EditMode` (`unity test` editör açıkken çalışmaz).
 - Dikey ekran görüntüsü (1170×2532, UI dahil): Play modunda `script eval` ile `Tools/ekran-cek.cs.txt` (içindeki DOSYA yerine hedef yol).
+
+- **Adım 10 seçenekleri hazır (31 Ekim 2026 akşam):** Fiyort görünümü `Docs/m3/fiyort/fiyort-secenekleri.png` (F1 sabah sisi, F2 berrak öğle, F3 kutup akşamı; menü Portlight > Fiyort Seçenekleri, kod `HedefEkran.Fiyort.cs`). Kaptan portresi `Docs/m3/kaptan/kaptan-portre-secenekleri.png` (A rafine monogram, B düz siluet, C 3D büst; büst sahnesi `KaptanPortre.cs`). Abdullah seçecek.
