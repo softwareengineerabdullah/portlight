@@ -94,7 +94,7 @@ public static partial class HedefEkran
 
     /// Düz yüzeyli sarp yamaç: yerel −z suya bakar (kıyıda dik duvar), içeri doğru yükselir.
     /// Yüzeyler eğimine ve yüksekliğine göre kaya / çam yeşili / kar olarak boyanır; düz yeşil yüzlere çam dikilir.
-    static void Yamac(Vector3 merkez, float ry, float en, float boy, float yuk, int tohum)
+    static void Yamac(Vector3 merkez, float ry, float en, float boy, float yuk, int tohum, bool kar = true, System.Action<Vector3, float> agac = null)
     {
         int nx = Mathf.Max(8, (int)(en / 1.7f)), nz = Mathf.Max(6, (int)(boy / 1.5f));
         var r = new System.Random(tohum); var nokta = new Vector3[nx + 1, nz + 1];
@@ -116,10 +116,12 @@ public static partial class HedefEkran
         {
             var n = Vector3.Cross(b - a, c - a).normalized; float ort = (a.y + b.y + c.y) / 3f;
             int tur = ort > yuk * 0.74f && n.y > 0.45f ? 1 : n.y > 0.7f && ort < yuk * 0.7f ? 2 : 0;
+            if (!kar && tur == 1) tur = 2;
             int k = v3.Count; v3.Add(a); v3.Add(b); v3.Add(c); alt[tur].AddRange(new[] { k, k + 1, k + 2 });
             if (tur == 2 && ort > 0.3f && r.NextDouble() < 0.55)
             {
                 var m = (a + b + c) / 3f; var d = merkez + dunya * m; float h = 0.9f + (float)r.NextDouble() * 0.9f;
+                if (agac != null) { agac(d, h); return; }
                 Koni(r.NextDouble() < 0.7 ? "cimen" : "petrol", d + new Vector3(0, -0.05f, 0), 0.26f + h * 0.12f, h, 6, null, r.Next(360));
             }
         }

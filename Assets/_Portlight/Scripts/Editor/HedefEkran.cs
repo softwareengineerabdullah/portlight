@@ -19,6 +19,7 @@ public static partial class HedefEkran
         public string suSig, suDerin, gunes, ambUst, ambUfuk, ambAlt, gokUst, gokUfuk, gokAlt, sis; public Vector3 gunesAci; public float gunesGuc;
         public float poz, kontrast, doyg, sicak, bloom;
         public bool fiyort; public float sisBas = 70, sisSon = 170;
+        public System.Action dekor;   // şehir 3-6 dekoru (HedefEkran.Sehirler.cs)
     }
     static readonly Palet A = new Palet   // Ege öğleden sonrası: daha derin koyular, daha temiz açıklar, belirgin değer kontrastı
     {
@@ -121,6 +122,7 @@ public static partial class HedefEkran
         foreach (var (x, z, ry) in new[] { (10.6f, 3.4f, 0f), (12.4f, 3.5f, 40f), (14.0f, 3.6f, 90f), (14.0f, 5.6f, 120f), (12.4f, 6.6f, 200f) }) Model("Kaya", new Vector3(x, -0.45f, z), ry, null, 0.9f);
         Model("Fener", new Vector3(13.2f, 0, 6.4f), 0);
         if (p.fiyort) Fiyort();
+        p.dekor?.Invoke();
 
         // ---- gemiler ve tekneler
         if (!OyunModu) { var gemi = Model("Gemi", new Vector3(0.6f, -0.6f, 3.2f), 0); GemiYuk(gemi.transform, 0.95f, new[] { 2, 3, 0, 1, 3, 2, 3 }); }
