@@ -33,6 +33,10 @@ namespace Portlight
         {
             (6, 10, 0.35, 0.5, 3, 0.15, 0.25, 1), (15, 25, 0.55, 0.7, 2, 0.05, 0.12, 2), (3, 5, 0.4, 0.55, 1, 0.4, 0.6, 3), (10, 15, 0.45, 0.6, 2, 0.1, 0.18, 4),
         };
+        public static double TolMin(int tip) => Tip[tip].tolMin;
+        public static int SabirMax(int tip) => Tip[tip].sabir;
+        /// Müşterinin kaşlarını çattığı teklif (tavanın %90-100'ü, müşteriye göre sabit): ipucu verir ama tavanı ele vermez.
+        public static double Rahatsizlik(Musteri m) => m.tavan * (0.9 + 0.1 * (Math.Abs(m.tohum) % 1000) / 1000.0);
         readonly LimanVerisi v; readonly MetaServisi meta;
         OfisVerisi O => v.ofis;
         public event Action<string> Bildirim;

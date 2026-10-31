@@ -179,8 +179,7 @@ namespace Portlight
             int id = m.SandikAc(sandikR); if (id < 0) return;
             Haptik.Oynat(Haptik.Tur.Basari); var t = MetaServisi.Kaptanlar[id]; bool yeni = Oyun.Veri.meta.kaptanlar.Count > once;
             if (yeni && m.Atanan(t.rol) < 0) m.Ata(id);
-            Yazi(yeni ? Dil.T("kap.yeni", t.ad) : Dil.T("kap.kopya", t.ad, m.Kaptan(id).sv), NadirRenk[(int)t.nadir]);
-            Oyun.Kaydet(); PanelYenile();
+            Oyun.Kaydet(); PanelYenile(); SandikGoster(id, yeni);
         }
         static string BonusMetni(KaptanTanim t, int sv)
         {

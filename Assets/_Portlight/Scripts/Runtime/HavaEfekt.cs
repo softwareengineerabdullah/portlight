@@ -21,7 +21,7 @@ namespace Portlight
         {
             cam = Camera.main; sisBas = RenderSettings.fogStartDistance; sisSon = RenderSettings.fogEndDistance;
             if (volume && volume.profile && volume.profile.TryGet(out ca)) { kontrast0 = ca.contrast.value; doyg0 = ca.saturation.value; filtre0 = ca.colorFilter.overrideState ? ca.colorFilter.value : Color.white; ca.contrast.overrideState = ca.saturation.overrideState = ca.colorFilter.overrideState = true; }
-            yagmur = Sistem("Yagmur", 0.6f, 0.05f, new Color(0.92f, 0.95f, 1f, 0.38f), true);
+            yagmur = Sistem("Yagmur", 0.6f, 0.045f, new Color(0.92f, 0.95f, 1f, 0.26f), true);
             kar = Sistem("Kar", 7f, 0.13f, new Color(1f, 1f, 1f, 0.9f), false);
             // pus: suyun ve rıhtımın üstünde yavaşça sürüklenen büyük yumuşak sis kümeleri (ortografik kamerada sis mesafesi işe yaramaz)
             pus = Sistem("Pus", 14f, 1f, new Color(0.93f, 0.95f, 0.96f, 0.22f), false);
@@ -40,7 +40,7 @@ namespace Portlight
             var e = ps.emission; e.rateOverTime = 0;
             var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Box; sh.scale = new Vector3(44, 0.1f, 44);
             var v = ps.velocityOverLifetime; v.enabled = true; v.space = ParticleSystemSimulationSpace.World;
-            if (cizgi) { v.x = 5f; v.y = -30f; v.z = 0f; }
+            if (cizgi) { v.x = 8f; v.y = -30f; v.z = 0f; }   // ~15° eğik
             else { v.x = new ParticleSystem.MinMaxCurve(0.2f, 1.2f); v.y = new ParticleSystem.MinMaxCurve(-2.8f, -1.6f); v.z = new ParticleSystem.MinMaxCurve(-0.4f, 0.4f); }
             var r = go.GetComponent<ParticleSystemRenderer>(); r.sharedMaterial = parcacik; r.shadowCastingMode = ShadowCastingMode.Off; r.receiveShadows = false;
             if (cizgi) { r.renderMode = ParticleSystemRenderMode.Stretch; r.velocityScale = 0.03f; r.lengthScale = 1f; }
@@ -73,6 +73,14 @@ namespace Portlight
                 ca.colorFilter.value = Color.Lerp(filtre0, new Color(0.9f, 0.94f, 0.98f), Sis * 0.6f);
             }
             oyun.dalga = 1 + 3f * Firtina;
+            // fırtına: gökyüzü ve su koyu petrole kayar, liman ışıkları (gece parlaması) sıcak yanar
+            if (Firtina > 0.001f)
+            {
+                var gok = RenderSettings.skybox; var petrol = new Color(0.2f, 0.29f, 0.34f); float f = Firtina * 0.65f;
+                if (gok) { gok.SetColor("_Top", Color.Lerp(gok.GetColor("_Top"), petrol * 0.8f, f)); gok.SetColor("_Horizon", Color.Lerp(gok.GetColor("_Horizon"), petrol * 1.4f, f)); gok.SetColor("_Bottom", Color.Lerp(gok.GetColor("_Bottom"), petrol, f)); }
+                if (oyun.gun && oyun.gun.su) { var su = oyun.gun.su; su.SetColor("_Shallow", Color.Lerp(su.GetColor("_Shallow"), petrol * 1.5f, f * 0.6f)); su.SetColor("_Deep", Color.Lerp(su.GetColor("_Deep"), petrol * 0.7f, f * 0.6f)); }
+                Shader.SetGlobalFloat("_TolakGece", Mathf.Max(Shader.GetGlobalFloat("_TolakGece"), 0.4f * Firtina));
+            }
 
             // parçacıklar kameranın baktığı yerin üstünde
             if (cam)

@@ -53,7 +53,7 @@ namespace Portlight
             Sim = new LimanSim(Veri); Meta.Bagla(Sim);
             Mon = new MonetizeServisi(Veri, Meta); Mon.Adim(Simdi(), YerelGun());
             Sim.GemiGeldi += GemiGeldi;
-            Sim.GemiYanasti += _ => kaldirmaDenendi = false;
+            Sim.GemiYanasti += y => { kaldirmaDenendi = false; if (Sim.yerler[y].vip && y < gemiler.Count && gemiler[y]?.go) TozBulutu(gemiler[y].go.transform.position + Vector3.up * 2, 26, new Color(0.95f, 0.78f, 0.4f, 0.7f), 0.5f); };
             Sim.InsaatBitti += InsaatBitti;   // her yanaşan gemide bir mükemmel kaldırma şansı
             Sim.GemiAyrildi += () => { int i = Sim.sonOlayYer; if (i < gemiler.Count) gemiler[i]?.Ayril(); };
             Olay = new OlayYoneticisi(Sim);
@@ -102,10 +102,10 @@ namespace Portlight
         void OnApplicationQuit() => Kaydet();
 
         // ------------------------------------------------------------ oyuncu eylemleri (arayüz çağırır)
-        public double KasaTopla() { var k = Sim.KasaTopla(); if (k > 0) { Meta.Say(Sayac.KasaTopla, 1); Haptik.Oynat(Haptik.Tur.Hafif); arayuz?.Yazi($"+${Ekonomi.Sayi(k)}", new Color(0.25f, 0.55f, 0.4f)); FtueIlerle(1); } return k; }
+        public double KasaTopla() { var k = Sim.KasaTopla(); if (k > 0) { Meta.Say(Sayac.KasaTopla, 1); Haptik.Oynat(Haptik.Tur.Hafif); arayuz?.Yazi($"+${Ekonomi.Sayi(k)}", new Color(0.25f, 0.55f, 0.4f)); arayuz?.KasaToplandi(); FtueIlerle(1); } return k; }
         public bool kaldirmaDenendi;
         /// Mükemmel kaldırma: oyuncu doğru anda dokunursa bu gemi %20 hızlı boşalır.
-        public void KaldirmaSonuc(bool basarili) { kaldirmaDenendi = true; if (basarili) { Sim.kaldirmaBonus = 1.2; Meta.Say(Sayac.Kaldirma, 1); if (!Veri.c.otoKaldirma) Haptik.Oynat(Haptik.Tur.Orta); } arayuz?.Yazi(Dil.T(basarili ? "kaldir.mukemmel" : "kaldir.kacti"), basarili ? new Color(0.25f, 0.55f, 0.4f) : new Color(0.45f, 0.45f, 0.5f)); if (FtueIlerle(3)) Olay.TeklifEt(OlayYoneticisi.Tur.Vip); }
+        public void KaldirmaSonuc(bool basarili) { kaldirmaDenendi = true; if (basarili) { Sim.kaldirmaBonus = 1.2; Meta.Say(Sayac.Kaldirma, 1); if (!Veri.c.otoKaldirma) { Haptik.Oynat(Haptik.Tur.Orta); arayuz?.KaldirmaParla(); Camera.main?.GetComponent<KameraKontrol>()?.Sars(0.06f, 0.15f); } } arayuz?.Yazi(Dil.T(basarili ? "kaldir.mukemmel" : "kaldir.kacti"), basarili ? new Color(0.25f, 0.55f, 0.4f) : new Color(0.45f, 0.45f, 0.5f)); if (FtueIlerle(3)) Olay.TeklifEt(OlayYoneticisi.Tur.Vip); }
         public void OlaySec(bool evet) { Haptik.Oynat(Haptik.Tur.Sert); Olay.Sec(evet); FtueIlerle(4); }
         /// İlk 10 dakika: beklenen adım tamamlandıysa bir sonrakine geçer.
         public bool FtueIlerle(int adim) { if (Veri.ftue != adim) return false; Veri.ftue++; Kaydet(); return true; }
@@ -266,6 +266,7 @@ namespace Portlight
                 }
             }
             g.yuk.Sort((a, b) => b.transform.localPosition.y.CompareTo(a.transform.localPosition.y)); // üstten boşalt
+            Duman(go.transform, new Vector3(-SinifL[s] / 2 + (s == 3 ? SinifL[s] * 0.62f : 1.1f), SinifH[s] + 1.6f, 0));
             while (gemiler.Count <= yer) gemiler.Add(null);
             if (gemiler[yer] != null) { ayrilan.Add(gemiler[yer]); gemiler[yer].Ayril(); }
             gemiler[yer] = g;
@@ -404,6 +405,41 @@ namespace Portlight
                 koniMesh = new Mesh { name = "Koni" }; koniMesh.SetVertices(v); koniMesh.SetTriangles(t, 0); koniMesh.RecalculateNormals(); return koniMesh;
             }
         }
+        // ------------------------------------------------------------ parçacık efektleri (HavaEfekt'in yumuşak daire malzemesi)
+        Material parcacikMat;
+        Material ParcacikMat => parcacikMat ? parcacikMat : parcacikMat = FindAnyObjectByType<HavaEfekt>()?.parcacik;
+        /// Tek seferlik toz/parıltı bulutu (iskele bitişi, VIP varışı).
+        public void TozBulutu(Vector3 p, int adet, Color c, float boyut = 1f)
+        {
+            if (!ParcacikMat) return;
+            var go = new GameObject("Toz"); go.transform.SetParent(dinamik, false); go.transform.position = p;
+            var ps = go.AddComponent<ParticleSystem>(); ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var m = ps.main; m.loop = false; m.duration = 0.2f; m.startLifetime = new ParticleSystem.MinMaxCurve(0.6f, 1.1f); m.startSpeed = new ParticleSystem.MinMaxCurve(0.8f, 2.4f);
+            m.startSize = new ParticleSystem.MinMaxCurve(0.5f * boyut, 1.3f * boyut); m.startColor = c; m.gravityModifier = -0.05f; m.simulationSpace = ParticleSystemSimulationSpace.World; m.stopAction = ParticleSystemStopAction.Destroy; m.playOnAwake = false;
+            var e = ps.emission; e.rateOverTime = 0; e.SetBursts(new[] { new ParticleSystem.Burst(0, (short)adet) });
+            var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Box; sh.scale = new Vector3(8, 0.5f, 3);
+            var col = ps.colorOverLifetime; col.enabled = true; var gr = new Gradient(); gr.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) }, new[] { new GradientAlphaKey(1, 0), new GradientAlphaKey(0, 1) }); col.color = gr;
+            var sz = ps.sizeOverLifetime; sz.enabled = true; sz.size = new ParticleSystem.MinMaxCurve(1, AnimationCurve.EaseInOut(0, 0.6f, 1, 1.4f));
+            var r = go.GetComponent<ParticleSystemRenderer>(); r.sharedMaterial = ParcacikMat; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            ps.Play();
+        }
+        /// Gemi bacası: yavaş yükselen ince duman (premium minimal: az, saydam).
+        void Duman(Transform gemi, Vector3 yerel)
+        {
+            if (!ParcacikMat) return;
+            var go = new GameObject("Duman"); go.transform.SetParent(gemi, false); go.transform.localPosition = yerel;
+            var ps = go.AddComponent<ParticleSystem>(); ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var m = ps.main; m.loop = true; m.startLifetime = 3.2f; m.startSpeed = 0.35f; m.startSize = new ParticleSystem.MinMaxCurve(0.35f, 0.6f); m.startColor = new Color(0.93f, 0.93f, 0.95f, 0.32f);
+            m.simulationSpace = ParticleSystemSimulationSpace.World; m.maxParticles = 30; m.playOnAwake = false;
+            var e = ps.emission; e.rateOverTime = 3.5f;
+            var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Cone; sh.angle = 8; sh.radius = 0.08f; sh.rotation = new Vector3(-90, 0, 0);
+            var v = ps.velocityOverLifetime; v.enabled = true; v.space = ParticleSystemSimulationSpace.World; v.x = new ParticleSystem.MinMaxCurve(0.25f, 0.45f); v.y = new ParticleSystem.MinMaxCurve(0f, 0f); v.z = new ParticleSystem.MinMaxCurve(0f, 0f);
+            var col = ps.colorOverLifetime; col.enabled = true; var gr = new Gradient(); gr.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) }, new[] { new GradientAlphaKey(0, 0), new GradientAlphaKey(1, 0.2f), new GradientAlphaKey(0, 1) }); col.color = gr;
+            var sz = ps.sizeOverLifetime; sz.enabled = true; sz.size = new ParticleSystem.MinMaxCurve(1, AnimationCurve.Linear(0, 0.8f, 1, 2.6f));
+            var r = go.GetComponent<ParticleSystemRenderer>(); r.sharedMaterial = ParcacikMat; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            ps.Play();
+        }
+
         /// i. iskelenin k. vinci (ray seviyesi kadar). Ek iskelelerde terra/petrol sırayla.
         GameObject VincKur(int i, int k, Transform kok)
         {
@@ -435,6 +471,7 @@ namespace Portlight
         void InsaatBitti(int yer, int dal)
         {
             Haptik.Oynat(Haptik.Tur.Basari);
+            TozBulutu(new Vector3(IskeleX(yer) - 6, 0.4f, -2.5f), 40, new Color(0.86f, 0.8f, 0.72f, 0.55f));
             if (dal == Ekonomi.DalYeni)
             {
                 if (santiye.TryGetValue(yer, out var s)) { Destroy(s.gameObject); santiye.Remove(yer); }

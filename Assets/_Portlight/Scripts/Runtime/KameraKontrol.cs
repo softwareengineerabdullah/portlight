@@ -19,6 +19,14 @@ namespace Portlight
 
         /// Kamerayı dünyadaki bir noktaya yumuşakça kaydırır (yeni iskele kurulunca).
         public void Odakla(Vector3 p) => odakHedef = p;
+        float sarsKalan, sarsGuc; Vector3 sarsOfset;
+        /// Çok hafif kamera sarsıntısı (yalnız mükemmel kaldırma).
+        public void Sars(float guc, float sure) { sarsGuc = guc; sarsKalan = sure; }
+        void LateUpdate()
+        {
+            transform.position -= sarsOfset; sarsOfset = Vector3.zero;
+            if (sarsKalan > 0) { sarsKalan -= Time.deltaTime; var r = Random.insideUnitCircle * sarsGuc; sarsOfset = transform.right * r.x + transform.up * r.y; transform.position += sarsOfset; }
+        }
 
         void Update()
         {

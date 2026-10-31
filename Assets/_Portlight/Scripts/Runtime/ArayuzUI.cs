@@ -13,7 +13,7 @@ namespace Portlight
         public Sprite yuvarlak; public Font yazi, yaziKalin;
         public Camera kamera;
         static readonly Color Komur = Hex("#2E3140"), Gri = Hex("#5E6272"), Terra = Hex("#C1634A"), Panel = new Color(0.97f, 0.96f, 0.94f, 0.92f),
-            KartRenk = new Color(0.98f, 0.97f, 0.95f, 1f), Pasif = Hex("#B9B3AB"), Yesil = Hex("#4F8A6E"), Altin = Hex("#D9A441"), Buz = Hex("#5E9CC2");
+            KartRenk = new Color(0.98f, 0.97f, 0.95f, 1f), Pasif = Hex("#B9B3AB"), Yesil = Hex("#5E8A72"), Altin = Hex("#C4913E"), Buz = Hex("#5B8FAE");
         static Color Hex(string h) { ColorUtility.TryParseHtmlString(h, out var c); return c; }
 
         Text para, gelir, saat, kasaYazi; Button kasaBtn; RectTransform kasaRT;
@@ -109,6 +109,11 @@ namespace Portlight
             kasaYazi.text = v.kasa >= 1 ? Dil.T("kasa.dolu", Ekonomi.Sayi(v.kasa)) : Dil.T("kasa.bos");
             kasaBtn.interactable = v.kasa >= 1;
             var dar = Oyun.Darbogaz;
+            // darboğaz değişti: yeni kart nabız atar (1 → 1,05 → 1, 400 ms)
+            if (oncekiDar.HasValue && oncekiDar.Value != dar && v.ftue >= 5) { var kr = kartlar[(int)dar]; Vurus(kr.arka.transform, 1.08f, 0.2f, 0.2f); Haptik.Oynat(Haptik.Tur.Hafif); }
+            oncekiDar = dar;
+            // kasa dolmaya yakın: hafif nabız
+            if (v.ftue > 5 && v.kasa >= Ekonomi.KasaTavan(v) * 0.6) kasaRT.localScale = Vector3.one * (1 + Mathf.Sin(Time.time * 5) * 0.025f);
             foreach (var k in kartlar)
             {
                 int sv = v.Seviye(k.b); double c = Ekonomi.Maliyet(v, k.b); bool yeter = v.para >= c;
@@ -122,7 +127,8 @@ namespace Portlight
                 };
                 k.maliyet.text = "$" + Ekonomi.Sayi(c); k.btnArka.color = yeter ? Terra : Pasif; k.btn.interactable = yeter;
                 bool d = k.b == dar; k.rozet.SetActive(d); k.cerceve.enabled = d;
-                k.arka.transform.localScale = Vector3.Lerp(k.arka.transform.localScale, Vector3.one, Time.deltaTime * 10);
+                k.arka.transform.localScale = Vector3.Lerp(k.arka.transform.localScale, Vector3.one * (d ? 1.04f : 1f), Time.deltaTime * 10);
+                k.cerceve.transform.localScale = k.arka.transform.localScale;
             }
             bool isk = v.ftue >= 5 && (Ekonomi.IskeleVar(v) || v.insaatYer >= 0) && Oyun.Olay.Teklif == OlayYoneticisi.Tur.Yok;
             if (iskeleBtn.gameObject.activeSelf != isk) iskeleBtn.gameObject.SetActive(isk);
@@ -133,7 +139,7 @@ namespace Portlight
                 iskeleBtn.GetComponent<Image>().color = yeter ? Komur : Pasif;
                 iskeleBtn.localScale = yeter ? Vector3.one * (1 + Mathf.Sin(Time.time * 4) * 0.02f) : Vector3.one;
             }
-            IskeleGuncelle(); OfisRozetGuncelle(); OlayGuncelle(); KaldirGuncelle(); RehberGuncelle(); EtiketGuncelle(); MetaGuncelle();
+            IskeleGuncelle(); OfisRozetGuncelle(); PazarlikNefes(); OlayGuncelle(); KaldirGuncelle(); RehberGuncelle(); EtiketGuncelle(); MetaGuncelle();
             if (toastT > 0)
             {
                 toastT -= Time.deltaTime; float a = Mathf.Clamp01(toastT); var c2 = toast.color; c2.a = a; toast.color = c2;
@@ -229,7 +235,29 @@ namespace Portlight
             gemiEtiket.color = vip ? Altin : Buz; gemiEtiket.rectTransform.anchoredPosition = new Vector2(p.x, p.y) / olcek + Vector2.up * Mathf.Sin(Time.time * 3) * 6;
         }
 
-        void Vurgula(Kart k) { k.arka.transform.localScale = Vector3.one * 1.06f; Yazi($"{Dil.T("birim." + (int)k.b)} {Dil.T("sv", Oyun.Veri.Seviye(k.b))}", Terra); }
+        /// Yükseltme: düğme içe göçer (50 ms), seviye yazısı aşağıdan gelir (200 ms ease-out-back), kartın altından toz.
+        void Vurgula(Kart k)
+        {
+            k.arka.transform.localScale = Vector3.one * 1.04f; var b = k.btnArka.transform;
+            Tw(0.05f, u => { if (b) b.localScale = Vector3.one * Mathf.Lerp(1, 0.94f, u); }, x => x);
+            Tw(0.25f, u => { if (b && u > 0.2f) b.localScale = Vector3.one * Mathf.Lerp(0.94f, 1, (u - 0.2f) / 0.8f); }, x => x);
+            var sv = k.sv.rectTransform; var c = k.sv.color;
+            Tw(0.2f, u => { if (!sv) return; sv.anchoredPosition = new Vector2(0, -78 - 22 * (1 - u)); var cc = c; cc.a = Mathf.Clamp01(u * 1.5f); k.sv.color = cc; }, EaseOutBack);
+            var kart = (RectTransform)k.arka.transform; for (int i = 0; i < 3; i++) Toz(kart, new Vector2(-60 + i * 60, -150));
+            Haptik.Oynat(Haptik.Tur.Hafif);
+        }
+        /// Kasa toplandı: düğme vuruşu (80 ms 1,15) + para göstergesine uçan altın.
+        public void KasaToplandi() { Vurus(kasaRT, 1.15f, 0.08f, 0.1f); AltinUcur(kasaRT, para.rectTransform, 4, 0.45f); }
+        /// Mükemmel kaldırma: %8 terrakota flaş + düğmede ışık halkası.
+        public void KaldirmaParla() { var c = Terra; c.a = 0.08f; Flas(c); Halka(kaldir, new Vector2(0, 0), 300, new Color(Terra.r, Terra.g, Terra.b, 0.5f), 0.25f); }
+        void Toz(RectTransform ebeveyn, Vector2 konum)
+        {
+            var p = Kutu(ebeveyn, "Toz", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero, new Color(0.75f, 0.7f, 0.64f, 0.5f));
+            p.sizeDelta = new Vector2(40, 40); p.anchoredPosition = konum; p.GetComponent<Image>().pixelsPerUnitMultiplier = 0.1f; p.GetComponent<Image>().raycastTarget = false;
+            var hedef = konum + new Vector2(UnityEngine.Random.Range(-30f, 30f), UnityEngine.Random.Range(20f, 50f));
+            Tw(0.3f, u => { if (!p) return; p.anchoredPosition = Vector2.Lerp(konum, hedef, u); p.localScale = Vector3.one * Mathf.Lerp(0.6f, 1.6f, u); p.GetComponent<Image>().color = new Color(0.75f, 0.7f, 0.64f, 0.5f * (1 - u)); if (u >= 1) Destroy(p.gameObject); });
+        }
+        Birim? oncekiDar;
         public void Yazi(string s, Color c) { toast.text = s; c.a = 1; toast.color = c; toastT = 1.6f; toastArka.gameObject.SetActive(true); }
 
         /// Dünyadaki bir noktadan yükselen küçük "+$" yazısı.
