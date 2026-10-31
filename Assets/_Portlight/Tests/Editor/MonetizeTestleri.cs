@@ -109,4 +109,10 @@ public class MonetizeTestleri
         int elmas = 0; for (int k = 1; k <= 30; k++) { var o = MonetizeServisi.Odul(k, false); if (o.tur == OdulTur.Elmas) elmas += o.miktar; }
         Assert.That(elmas, Is.InRange(300, 700), "ücretsiz şerit ~1 sandık değerinde elmas");
     }
+    [Test] public void AyniIslemIkiKezVerilmez()
+    {
+        var (v, _, s) = Kur(); var r = new System.Random(1);
+        Assert.IsTrue(s.Ver("elmas100", Unix, r, "tx1")); Assert.IsFalse(s.Ver("elmas100", Unix, r, "tx1"), "yeniden teslim");
+        Assert.IsTrue(s.Ver("elmas100", Unix, r, "tx2")); Assert.AreEqual(200, v.meta.elmas, 1e-9);
+    }
 }

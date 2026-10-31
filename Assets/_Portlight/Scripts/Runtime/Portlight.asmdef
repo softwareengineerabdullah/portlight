@@ -1,6 +1,13 @@
 {
     "name": "Portlight",
     "rootNamespace": "Portlight",
-    "references": ["Unity.InputSystem", "Unity.RenderPipelines.Core.Runtime", "Unity.RenderPipelines.Universal.Runtime", "UnityEngine.UI"],
+    "references": [
+        "Unity.InputSystem",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime",
+        "UnityEngine.UI",
+        "Unity.Purchasing",
+        "Unity.Purchasing.Stores"
+    ],
     "autoReferenced": true
 }

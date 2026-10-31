@@ -85,7 +85,7 @@ namespace Portlight
         {
             meta ??= new MetaVerisi(); c ??= new Carpan(); magaza ??= new MagazaVerisi();
             if (magaza.reklamSayac == null || magaza.reklamSayac.Length < 6) magaza.reklamSayac = Boyut(magaza.reklamSayac, 6, 0);
-            magaza.alinanlar ??= new(); magaza.kozmetik ??= new();
+            magaza.alinanlar ??= new(); magaza.kozmetik ??= new(); magaza.islemler ??= new();
             var m = meta;
             if (m.agac == null || m.agac.Length < 7) m.agac = Boyut(m.agac, 7, 0);
             if (m.atama == null || m.atama.Length < 5) m.atama = Boyut(m.atama, 5, -1);

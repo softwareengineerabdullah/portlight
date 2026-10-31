@@ -10,14 +10,15 @@ namespace Portlight
         void Goster(Action<bool> bitti);
     }
 
-    /// Uygulama içi satın alma SDK'sı (Unity IAP). Onaylandi: mağaza ödemeyi doğruladı (satın alma ya da geri yükleme), içerik verilir.
+    /// Uygulama içi satın alma SDK'sı (Unity IAP). Onaylandi(ürün, işlem kimliği): mağaza ödemeyi doğruladı (satın alma ya da geri yükleme);
+    /// dinleyici içeriği verip kaydeder, sağlayıcı ardından alımı onaylar.
     public interface IMagazaSaglayici
     {
         bool Hazir { get; }
         string Fiyat(string urunId);
         void SatinAl(string urunId, Action<bool> bitti);
         void GeriYukle();
-        event Action<string> Onaylandi;
+        event Action<string, string> Onaylandi;
     }
 
     /// Editör ve SDK'sız derlemeler için: reklam hemen "izlenmiş" sayılır.
@@ -31,9 +32,10 @@ namespace Portlight
     public class SahteMagaza : IMagazaSaglayici
     {
         public bool Hazir => true;
-        public event Action<string> Onaylandi;
+        public event Action<string, string> Onaylandi;
+        int sayac;
         public string Fiyat(string id) { var u = MonetizeServisi.Urun(id); return u == null ? "" : u.tlFiyat.ToString("0.00", CultureInfo.InvariantCulture).Replace('.', ',') + " TL"; }
-        public void SatinAl(string id, Action<bool> bitti) { Onaylandi?.Invoke(id); bitti?.Invoke(true); }
+        public void SatinAl(string id, Action<bool> bitti) { Onaylandi?.Invoke(id, "sahte-" + ++sayac); bitti?.Invoke(true); }
         public void GeriYukle() { }
     }
 }

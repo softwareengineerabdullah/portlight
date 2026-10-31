@@ -49,7 +49,13 @@ namespace Portlight
             Sim.GemiAyrildi += () => aktifGemi?.Ayril();
             Olay = new OlayYoneticisi(Sim);
             Application.targetFrameRate = 60;
+#if !UNITY_EDITOR && (UNITY_IOS || UNITY_ANDROID)
+            var iap = new UnityIapMagaza(); magaza = iap;
+#endif
             magaza.Onaylandi += Onaylandi;
+#if !UNITY_EDITOR && (UNITY_IOS || UNITY_ANDROID)
+            iap.Baslat();
+#endif
         }
 
         void Start()
@@ -107,9 +113,9 @@ namespace Portlight
             else arayuz?.Yazi(Dil.T("rek.hazirdegil"), new Color(0.45f, 0.45f, 0.5f));
         }
         public void SatinAl(string id) { if (Mon.Satista(id, Simdi())) magaza.SatinAl(id, null); }
-        void Onaylandi(string id)
+        void Onaylandi(string id, string islem)
         {
-            if (!Mon.Ver(id, Simdi(), r)) return;
+            if (!Mon.Ver(id, Simdi(), r, islem)) return;
             arayuz?.Yazi(Dil.T("mag.tesekkur"), new Color(0.85f, 0.64f, 0.25f)); Kaydet();
         }
 

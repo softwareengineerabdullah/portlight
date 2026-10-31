@@ -16,7 +16,8 @@ namespace Portlight
         public long ilkAcilis, sehirPaketBitis;        // süreli teklifler
         public bool limanIzni;
         public List<string> alinanlar = new();         // tek seferlik ürünler
-        public List<string> kozmetik = new();          // açılmış kozmetik kimlikleri (görünümleri M4 adım 8)
+        public List<string> kozmetik = new();
+        public List<string> islemler = new();          // verilmiş mağaza işlem kimlikleri (yeniden teslimde çift vermeyi önler)          // açılmış kozmetik kimlikleri (görünümleri M4 adım 8)
         public int sezonNo = -1; public double sezonXp; public bool sezonPremium;
         public int sezonUcretsiz, sezonPremiumAlinan;  // alınmış kademe sayısı (sırayla alınır)
     }
@@ -114,9 +115,14 @@ namespace Portlight
         public void SehirAcildi(long unix) => D.sehirPaketBitis = unix + SehirPaketSure;
 
         /// Mağazadan onaylı satın alma geldi: içeriği ver. Aynı tek seferlik ürün ikinci kez verilmez (geri yükleme güvenli).
-        public bool Ver(string id, long unix, Random r)
+        public bool Ver(string id, long unix, Random r, string islem = null)
         {
             var u = Urun(id); if (u == null) return false;
+            if (!string.IsNullOrEmpty(islem))
+            {
+                if (D.islemler.Contains(islem)) return false;
+                D.islemler.Add(islem); if (D.islemler.Count > 200) D.islemler.RemoveAt(0);
+            }
             if (u.tekSeferlik && Sahip(id)) return false;
             if (u.tekSeferlik) D.alinanlar.Add(id);
             if (u.elmas > 0) v.meta.elmas += u.elmas;
