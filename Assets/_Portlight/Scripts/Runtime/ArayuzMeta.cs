@@ -152,7 +152,7 @@ namespace Portlight
                     continue;
                 }
                 var t = MetaServisi.Kaptanlar[id]; var kk = m.Kaptan(id);
-                Monogram(s, t, new Vector2(32, -56));
+                Portre(s, t, new Vector2(32, -56));
                 Metin(s, "Ad", $"{t.ad}  ·  {Dil.T("nadir." + (int)t.nadir)} {Dil.T("sv", kk.sv)}", 32, Komur, TextAnchor.UpperLeft, new Vector2(140, -56), new Vector2(640, 46), true);
                 Metin(s, "Bonus", BonusMetni(t, kk.sv) + (Dil.T("oto." + rol) is var o && o.Length > 0 ? "  ·  " + o : ""), 26, Gri, TextAnchor.UpperLeft, new Vector2(140, -104), new Vector2(760, 40));
                 if (sahip.Count > 1)
@@ -186,12 +186,17 @@ namespace Portlight
             double g = t.bonus switch { Bonus.Hiz => t.rol == Rol.Mudur ? b / 2 : b, Bonus.Sogutmali => b * 3, Bonus.KasaTavan => b * 2, Bonus.Cevrimdisi => b * 4, _ => b };
             return Dil.T("bonus." + (int)t.bonus, t.bonus == Bonus.Cevrimdisi ? g.ToString("0.#") : (g * 100).ToString("0"));
         }
-        /// Kaptan portresi yerine geçici monogram (nadirlik renginde daire + baş harfler). Portre stili Abdullah'ın kararını bekliyor.
-        void Monogram(RectTransform p, KaptanTanim t, Vector2 konum)
+        /// Kaptan portresi: nadirlik renginde halka + 3D büst görüntüsü (Resources/Kaptan, editörde KaptanPortre üretir).
+        /// Görüntü yoksa baş harfler gösterilir.
+        void Portre(RectTransform p, KaptanTanim t, Vector2 konum)
         {
-            var c = Kutu(p, "Monogram", new Vector2(0, 1), new Vector2(0, 1), konum + new Vector2(0, -88), konum + new Vector2(88, 0), NadirRenk[(int)t.nadir]);
+            var c = Kutu(p, "Portre", new Vector2(0, 1), new Vector2(0, 1), konum + new Vector2(0, -88), konum + new Vector2(88, 0), NadirRenk[(int)t.nadir]);
             c.GetComponent<Image>().pixelsPerUnitMultiplier = 0.1f;
-            var ad = t.ad.Split(' '); Metin(c, "Y", $"{ad[0][0]}{(ad.Length > 1 ? ad[1][0] : ' ')}", 34, Color.white, TextAnchor.MiddleCenter, Vector2.zero, Vector2.zero, true, false, true);
+            var sp = Resources.Load<Sprite>($"Kaptan/k{t.id:00}");
+            if (sp == null) { var ad = t.ad.Split(' '); Metin(c, "Y", $"{ad[0][0]}{(ad.Length > 1 ? ad[1][0] : ' ')}", 34, Color.white, TextAnchor.MiddleCenter, Vector2.zero, Vector2.zero, true, false, true); return; }
+            var go = new GameObject("Bust", typeof(RectTransform), typeof(Image)); var rt = (RectTransform)go.transform; rt.SetParent(c, false);
+            rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.offsetMin = new Vector2(5, 5); rt.offsetMax = new Vector2(-5, -5);
+            var im = go.GetComponent<Image>(); im.sprite = sp; im.preserveAspect = true; im.raycastTarget = false;
         }
 
         // ------------------------------------------------------------ Franchise + Kalıcı Ağaç
