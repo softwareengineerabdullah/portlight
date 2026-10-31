@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 
 namespace Portlight
@@ -36,9 +37,24 @@ namespace Portlight
 
         /// Gemi tarafının arz hızı (konteyner/sn). Gemiler boşaltma sürerken açıkta sıraya girer (en fazla 2),
         /// bu yüzden arz yalnızca geliş sıklığı + yanaşma/ayrılma süresi ve gemi kapasitesine bağlıdır.
-        public static double GemiArz(LimanVerisi v) => GemiKapasite(v.rihtim) / (GemiAralikV(v) + GelisSure + AyrilisSure);
-        // meta çarpanlarıyla (kaptan, ağaç) birim hızları
-        public static double GemiAralikV(LimanVerisi v) => GemiAralik(v.rihtim) / v.c.hiz[0];
+        /// Her iskele bağımsız bir yanaşma yeridir: arz iskele sayısıyla çarpılır.
+        public static double GemiArz(LimanVerisi v) => IskeleArz(v) * GemiKapasite(v.rihtim) / (GemiAralik(v.rihtim) / v.c.hiz[0] + GelisSure + AyrilisSure);
+        // meta çarpanlarıyla (kaptan, ağaç) birim hızları; gemi aralığı limana gelen tüm gemiler için (iskele sayısına bölünür)
+        public static double GemiAralikV(LimanVerisi v) => GemiAralik(v.rihtim) / v.c.hiz[0] / IskeleArz(v);
+
+        // ---- iskeleler (yan yana yanaşma yerleri): şehir 1'de 3, şehir 2'de 4, sonrasında 5
+        /// n. iskeleyi kurmak için gereken rıhtım seviyesi.
+        public static readonly int[] IskeleEsik = { 0, 0, 10, 25, 45, 70 };
+        public const double IskeleCarpan = 20, IskeleEtki = 0.5;
+        /// Gemi arzı çarpanı: her ek iskele +%60 (trafik yoğunlaşınca kıyıdaki her yer tam dolmaz).
+        public static double IskeleArz(LimanVerisi v) => 1 + IskeleEtki * (Iskele(v) - 1);
+        public static int Iskele(LimanVerisi v) => Math.Max(1, v.iskele);
+        public static int MaxIskele(int sehir) => Math.Min(5, 3 + sehir);
+        public static int MaxIskele(LimanVerisi v) => MaxIskele(v.meta?.sehir ?? 0);
+        public static bool IskeleVar(LimanVerisi v) => Iskele(v) < MaxIskele(v);
+        public static int IskeleGerekenSv(LimanVerisi v) => IskeleEsik[Math.Min(Iskele(v) + 1, IskeleEsik.Length - 1)];
+        public static bool IskeleAcik(LimanVerisi v) => IskeleVar(v) && v.rihtim >= IskeleGerekenSv(v);
+        public static double IskeleMaliyet(LimanVerisi v) => Math.Ceiling(Maliyet(Birim.Rihtim, IskeleGerekenSv(v), v.c.sehirMaliyet) * IskeleCarpan);
         public static double VincHizV(LimanVerisi v) => VincHiz(v.vinc) * v.c.hiz[1];
         public static double TasimaHizV(LimanVerisi v) => TasimaHiz(v.tasima) * v.c.hiz[3];
         /// Kararlı durumda limanın verimi (konteyner/sn) = zincirin en yavaş halkası.
@@ -74,6 +90,7 @@ namespace Portlight
     {
         public double para, kasa, toplam;
         public int rihtim = 1, vinc = 1, saha = 1, tasima = 1;
+        public int iskele = 1;                   // yan yana yanaşma yeri sayısı (şehir başına sıfırlanır)
         public int ftue;   // ilk 10 dakika adımı (5 = bitti)
         public long sonKayitUnix;
         public int surum = 2;                    // 1: M1-M2 kaydı (meta yok)
@@ -83,7 +100,7 @@ namespace Portlight
         /// Eski/eksik kaydı tamamlar (JsonUtility eksik alanları boş bırakabilir).
         public void Gocu()
         {
-            meta ??= new MetaVerisi(); c ??= new Carpan(); magaza ??= new MagazaVerisi();
+            meta ??= new MetaVerisi(); c ??= new Carpan(); magaza ??= new MagazaVerisi(); if (iskele < 1) iskele = 1;
             if (magaza.reklamSayac == null || magaza.reklamSayac.Length < 6) magaza.reklamSayac = Boyut(magaza.reklamSayac, 6, 0);
             magaza.alinanlar ??= new(); magaza.kozmetik ??= new(); magaza.islemler ??= new();
             var m = meta;
@@ -100,68 +117,114 @@ namespace Portlight
         public void Arttir(Birim b) { switch (b) { case Birim.Rihtim: rihtim++; break; case Birim.Vinc: vinc++; break; case Birim.Saha: saha++; break; default: tasima++; break; } }
     }
 
-    /// Liman simülasyonu: sabit adımlı akış. Görsel katman durumu okur (gemi aşaması, doluluk, kasa).
+    /// Liman simülasyonu: sabit adımlı akış. Her iskele (yanaşma yeri) kendi gemisini taşır; vinç kapasitesi
+    /// boşaltan gemilere paylaştırılır, saha ve taşıma ortaktır. Görsel katman durumu okur (gemi aşaması, doluluk, kasa).
     public class LimanSim
     {
         public enum GemiAsama { Yok, Gelis, Yanasik, Ayrilis }
+        public class Yanasma
+        {
+            public GemiAsama asama = GemiAsama.Yok;
+            public double asamaSayac, gemiKalan, gemiKapasite, yanasmaSure, kaldirmaBonus = 1;
+            public bool vip, sogutmali; public int sinif;
+        }
         public readonly LimanVerisi v;
-        public GemiAsama asama = GemiAsama.Yok;
-        public double gemiSayac, asamaSayac, gemiKalan, gemiKapasite, saha;
+        public readonly List<Yanasma> yerler = new();
+        /// Arayüzün izlediği iskele (en son yanaşan gemi). Tek gemili eski alanlar bunu gösterir.
+        public int odak;
+        /// Son GemiGeldi / GemiAyrildi olayının iskelesi.
+        public int sonOlayYer;
+        Yanasma O => yerler[Math.Min(odak, yerler.Count - 1)];
+        public GemiAsama asama => O.asama;
+        public double gemiKalan => O.gemiKalan;
+        public double gemiKapasite => O.gemiKapasite;
+        public double yanasmaSure => O.yanasmaSure;
+        public bool aktifVip => O.vip;
+        public bool aktifSogutmali => O.sogutmali;
+        public int gemiSinif => O.sinif;
+        public double kaldirmaBonus { get => O.kaldirmaBonus; set => O.kaldirmaBonus = value; }
+
+        public double gemiSayac, saha;
         public int kuyruk;   // açıkta bekleyen gemi sayısı (en fazla 2)
         // olay etkileri (OlayYoneticisi ve mini etkileşimler ayarlar)
-        public double vincCarpan = 1, kaldirmaBonus = 1, gelisCarpan = 1;   // gelisCarpan < 1: sis (gemiler seyrek gelir)
-        public bool siradakiVip, siradakiSogutmali, aktifVip, aktifSogutmali;
-        public double yanasmaSure;   // bu geminin rıhtımda geçirdiği süre
+        public double vincCarpan = 1, gelisCarpan = 1;   // gelisCarpan < 1: sis ya da gecikme (gemiler seyrek gelir)
+        public bool siradakiVip, siradakiSogutmali;
         public const double VipEkCarpan = 2, SogutmaliEkCarpan = 1, SogutmaliLimit = 60;
         public struct GemiOzet { public bool vip, sogutmali, zamaninda; public double bonus; }
         public event Action<GemiOzet> GemiBosaldi;
-        public int gemiSinif;
-        public event Action<int> GemiGeldi;      // sınıf
-        public event Action GemiAyrildi;
+        public event Action<int> GemiGeldi;      // sınıf (iskele: sonOlayYer)
+        public event Action GemiAyrildi;         // iskele: sonOlayYer
+        public event Action<int> GemiYanasti;    // iskele (odak buraya geçer)
         public event Action<double> Tasindi;     // taşınan konteyner sayısı (kesirli)
         public double SonBosaltmaHizi, SonTasimaHizi;
 
-        public LimanSim(LimanVerisi veri) { v = veri; }
+        public LimanSim(LimanVerisi veri) { v = veri; YerleriEsitle(); }
         public double SahaKap => Ekonomi.SahaKapasite(v.saha);
         public double SahaDoluluk => saha / SahaKap;
-        public bool Bosaltiyor => asama == GemiAsama.Yanasik && gemiKalan > 0 && saha < SahaKap;
+        public bool Bosaltiyor(int i) => i < yerler.Count && yerler[i].asama == GemiAsama.Yanasik && yerler[i].gemiKalan > 0 && saha < SahaKap;
+        public bool HerhangiBosaltiyor { get { for (int i = 0; i < yerler.Count; i++) if (Bosaltiyor(i)) return true; return false; } }
+        void YerleriEsitle() { while (yerler.Count < Ekonomi.Iskele(v)) yerler.Add(new Yanasma()); }
+        /// Franchise ya da sıfırlama: tüm iskeleler boş, saha boş.
+        public void Sifirla() { yerler.Clear(); YerleriEsitle(); saha = 0; kuyruk = 0; gemiSayac = 0; odak = 0; }
 
         public void Adim(double dt)
         {
+            YerleriEsitle();
             // gemi gelişleri boşaltmadan bağımsız: açıkta sıraya girer
             gemiSayac += dt;
             if (gemiSayac >= Ekonomi.GemiAralikV(v) / gelisCarpan) { gemiSayac = 0; kuyruk = Math.Min(2, kuyruk + 1); }
-            switch (asama)
+            for (int i = 0; i < yerler.Count; i++)
             {
-                case GemiAsama.Yok:
-                    if (kuyruk > 0) { kuyruk--; asama = GemiAsama.Gelis; asamaSayac = 0; aktifVip = siradakiVip; aktifSogutmali = siradakiSogutmali; siradakiVip = siradakiSogutmali = false; kaldirmaBonus = 1; yanasmaSure = 0; gemiSinif = Ekonomi.GemiSinifi(v.rihtim); gemiKapasite = gemiKalan = Ekonomi.GemiKapasite(v.rihtim); GemiGeldi?.Invoke(gemiSinif); }
-                    break;
-                case GemiAsama.Gelis:
-                    asamaSayac += dt; if (asamaSayac >= Ekonomi.GelisSure) asama = GemiAsama.Yanasik;
-                    break;
-                case GemiAsama.Yanasik:
-                    yanasmaSure += dt;
-                    if (gemiKalan <= 0)
-                    {
-                        // olay bonusları: VIP (+2 kat) ve zamanında soğutmalı (+1 kat), doğrudan kasaya
-                        var o = new GemiOzet { vip = aktifVip, sogutmali = aktifSogutmali, zamaninda = yanasmaSure <= SogutmaliLimit };
-                        double temel = gemiKapasite * Ekonomi.KonteynerDeger(v);
-                        if (aktifVip) o.bonus += temel * VipEkCarpan * v.c.vip;
-                        if (aktifSogutmali && o.zamaninda) o.bonus += temel * SogutmaliEkCarpan * v.c.sogutmali;
-                        if (o.bonus > 0) { v.kasa += o.bonus; v.toplam += o.bonus; }
-                        if (aktifVip || aktifSogutmali) GemiBosaldi?.Invoke(o);
-                        aktifVip = aktifSogutmali = false;
-                        asama = GemiAsama.Ayrilis; asamaSayac = 0; GemiAyrildi?.Invoke();
-                    }
-                    break;
-                case GemiAsama.Ayrilis:
-                    asamaSayac += dt; if (asamaSayac >= Ekonomi.AyrilisSure) asama = GemiAsama.Yok;
-                    break;
+                var y = yerler[i];
+                switch (y.asama)
+                {
+                    case GemiAsama.Yok:
+                        if (kuyruk > 0)
+                        {
+                            kuyruk--; y.asama = GemiAsama.Gelis; y.asamaSayac = 0; y.vip = siradakiVip; y.sogutmali = siradakiSogutmali; siradakiVip = siradakiSogutmali = false;
+                            y.kaldirmaBonus = 1; y.yanasmaSure = 0; y.sinif = Ekonomi.GemiSinifi(v.rihtim); y.gemiKapasite = y.gemiKalan = Ekonomi.GemiKapasite(v.rihtim);
+                            sonOlayYer = i; GemiGeldi?.Invoke(y.sinif);
+                        }
+                        break;
+                    case GemiAsama.Gelis:
+                        y.asamaSayac += dt; if (y.asamaSayac >= Ekonomi.GelisSure) { y.asama = GemiAsama.Yanasik; odak = i; GemiYanasti?.Invoke(i); }
+                        break;
+                    case GemiAsama.Yanasik:
+                        y.yanasmaSure += dt;
+                        if (y.gemiKalan <= 0)
+                        {
+                            // olay bonusları: VIP (+2 kat) ve zamanında soğutmalı (+1 kat), doğrudan kasaya
+                            var o = new GemiOzet { vip = y.vip, sogutmali = y.sogutmali, zamaninda = y.yanasmaSure <= SogutmaliLimit };
+                            double temel = y.gemiKapasite * Ekonomi.KonteynerDeger(v);
+                            if (y.vip) o.bonus += temel * VipEkCarpan * v.c.vip;
+                            if (y.sogutmali && o.zamaninda) o.bonus += temel * SogutmaliEkCarpan * v.c.sogutmali;
+                            if (o.bonus > 0) { v.kasa += o.bonus; v.toplam += o.bonus; }
+                            if (y.vip || y.sogutmali) GemiBosaldi?.Invoke(o);
+                            y.vip = y.sogutmali = false;
+                            y.asama = GemiAsama.Ayrilis; y.asamaSayac = 0; sonOlayYer = i; GemiAyrildi?.Invoke();
+                            if (odak == i) for (int j = 0; j < yerler.Count; j++) if (yerler[j].asama == GemiAsama.Yanasik) { odak = j; break; }
+                        }
+                        break;
+                    case GemiAsama.Ayrilis:
+                        y.asamaSayac += dt; if (y.asamaSayac >= Ekonomi.AyrilisSure) y.asama = GemiAsama.Yok;
+                        break;
+                }
             }
-            // boşaltma: vinç hızı, gemide kalan ve sahadaki boş yer sınırlar
-            double b = 0;
-            if (asama == GemiAsama.Yanasik) { b = Math.Min(Ekonomi.VincHizV(v) * vincCarpan * kaldirmaBonus * dt, Math.Min(gemiKalan, Math.Max(0, SahaKap - saha))); gemiKalan -= b; saha += b; }
-            SonBosaltmaHizi = dt > 0 ? b / dt : 0;
+            // boşaltma: toplam vinç hızı boşaltan gemilere eşit paylaşılır (mükemmel kaldırma o geminin payını büyütür);
+            // gemide kalan ve sahadaki boş yer sınırlar
+            int n = 0; for (int i = 0; i < yerler.Count; i++) if (yerler[i].asama == GemiAsama.Yanasik && yerler[i].gemiKalan > 0) n++;
+            double toplamB = 0;
+            if (n > 0)
+            {
+                double pay = Ekonomi.VincHizV(v) * vincCarpan * dt / n;
+                for (int i = 0; i < yerler.Count; i++)
+                {
+                    var y = yerler[i]; if (y.asama != GemiAsama.Yanasik || y.gemiKalan <= 0) continue;
+                    double b = Math.Min(pay * y.kaldirmaBonus, Math.Min(y.gemiKalan, Math.Max(0, SahaKap - saha)));
+                    y.gemiKalan -= b; saha += b; toplamB += b;
+                }
+            }
+            SonBosaltmaHizi = dt > 0 ? toplamB / dt : 0;
             // taşıma: sahadan çıkış → kasa
             double t = Math.Min(Ekonomi.TasimaHizV(v) * dt, saha); saha -= t;
             SonTasimaHizi = dt > 0 ? t / dt : 0;
@@ -173,6 +236,12 @@ namespace Portlight
         {
             var c = Ekonomi.Maliyet(v, b); if (v.para < c) return false;
             v.para -= c; v.Arttir(b); return true;
+        }
+        /// Yeni iskele kur: rıhtım seviyesi eşiği ve şehrin iskele sınırı.
+        public bool IskeleKur()
+        {
+            if (!Ekonomi.IskeleAcik(v)) return false; var c = Ekonomi.IskeleMaliyet(v); if (v.para < c) return false;
+            v.para -= c; v.iskele = Ekonomi.Iskele(v) + 1; YerleriEsitle(); return true;
         }
     }
 }

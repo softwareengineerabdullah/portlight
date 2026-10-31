@@ -11,12 +11,22 @@ namespace Portlight
         public Vector2 xSinir = new(-8, 10), zSinir = new(-12, 6);
         public float minBoyut = 9, maxBoyut = 20;
         Camera cam; Vector3 hedef; Vector2? oncekiPoz; float? oncekiMesafe; bool uiUstunde;
+        Vector3? odakHedef;   // Odakla(): kamera yere bu noktaya yumuşakça kayar (dokununca iptal)
 
         void Awake() { cam = GetComponent<Camera>(); hedef = Odak(); }
         Vector3 Odak() { var r = new Ray(transform.position, transform.forward); var t = -r.origin.y / r.direction.y; return r.origin + r.direction * t; }
 
+        /// Kamerayı dünyadaki bir noktaya yumuşakça kaydırır (yeni iskele kurulunca).
+        public void Odakla(Vector3 p) => odakHedef = p;
+
         void Update()
         {
+            if (odakHedef.HasValue)
+            {
+                var o = Odak(); var d = odakHedef.Value - o; d.y = 0;
+                transform.position += d * Mathf.Clamp01(Time.deltaTime * 2.5f); Sinirla();
+                if (d.magnitude < 0.05f) odakHedef = null;
+            }
             var ts = Touchscreen.current;
             if (ts != null && ts.touches.Count > 0 && ts.touches[0].isInProgress)
             {
@@ -32,7 +42,7 @@ namespace Portlight
         }
         void Kaydir(Vector2 p, bool yeniBasildi)
         {
-            if (yeniBasildi) { uiUstunde = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject(); oncekiPoz = p; return; }
+            if (yeniBasildi) { odakHedef = null; uiUstunde = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject(); oncekiPoz = p; return; }
             if (uiUstunde || !oncekiPoz.HasValue) { oncekiPoz = p; return; }
             var d = p - oncekiPoz.Value; oncekiPoz = p;
             float birim = cam.orthographicSize * 2 / Screen.height;

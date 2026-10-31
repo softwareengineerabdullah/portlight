@@ -83,7 +83,7 @@ namespace Portlight
         public const int GunlukOdul = 2, GunlukBonus = 4, HaftalikOdul = 20;
         /// Şehirde 30. Liman Seviyesi için gereken XP (yükseltme sayısı). Çekirdek ekonomi logaritmik büyür (maliyet üstel),
         /// bu yüzden şehrin hedef süresi XP eşiğiyle ayarlanır; değerler DengeSim ile seçildi.
-        public static readonly double[] FranchiseXp = { 560, 640 };
+        public static readonly double[] FranchiseXp = { 660, 760 };
         const double SvUs = 0.8;
 
         static KaptanTanim[] KaptanTablosu()
@@ -180,7 +180,7 @@ namespace Portlight
             M.acikSehir = acik;
             M.yildiz += y; M.yildizToplam += y; Say(Sayac.Franchise, 1);
             M.sehir = hedefSehir;
-            v.rihtim = v.vinc = v.saha = v.tasima = 1; v.kasa = 0; v.toplam = 0; M.sonToplam = 0; M.limanOdulSv = 1;
+            v.rihtim = v.vinc = v.saha = v.tasima = 1; v.iskele = 1; v.kasa = 0; v.toplam = 0; M.sonToplam = 0; M.limanOdulSv = 1;
             v.para = BaslangicPara(hedefSehir);
             Hesapla(); Bildirim?.Invoke("fr.tamam|" + y); return true;
         }

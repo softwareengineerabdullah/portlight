@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -22,6 +23,7 @@ namespace Portlight
         RectTransform olayKart; Text olayBaslik, olayMetin, olayEvet, olayHayir, olayEk; GameObject olayEkKutu; Image olaySure; OlayYoneticisi.Tur gosterilenOlay;
         RectTransform kaldir, kaldirIsaret; float kaldirT;
         RectTransform rehber; Text rehberYazi; int rehberAdim = -1; float rehberBitis; Text gemiEtiket;
+        RectTransform iskeleBtn; Text iskeleYazi;
         PortlightOyun Oyun => PortlightOyun.Ornek;
 
         void Awake() => Kur();
@@ -87,6 +89,10 @@ namespace Portlight
             gemiEtiket.gameObject.AddComponent<Outline>().effectColor = new Color(1, 1, 1, 0.85f);
             toast = Metin(kok, "Toast", "", 52, Komur, TextAnchor.MiddleCenter, new Vector2(0, -420), new Vector2(1000, 80), true, false, false, true);
             toast.gameObject.AddComponent<Outline>().effectColor = new Color(1, 1, 1, 0.8f);
+            // yeni iskele düğmesi (yatırımcı şeridinin karşısında, sağda)
+            iskeleBtn = Kutu(kok, "Iskele", new Vector2(1, 1), new Vector2(1, 1), new Vector2(-520, -444), new Vector2(-36, -370), Komur);
+            iskeleBtn.gameObject.AddComponent<Button>().onClick.AddListener(() => Oyun.IskeleKur());
+            iskeleYazi = Metin(iskeleBtn, "Y", "", 30, Color.white, TextAnchor.MiddleCenter, Vector2.zero, Vector2.zero, true, false, true);
             MetaKur();
             toast.transform.SetAsLastSibling();
         }
@@ -115,6 +121,15 @@ namespace Portlight
                 k.maliyet.text = "$" + Ekonomi.Sayi(c); k.btnArka.color = yeter ? Terra : Pasif; k.btn.interactable = yeter;
                 bool d = k.b == dar; k.rozet.SetActive(d); k.cerceve.enabled = d;
                 k.arka.transform.localScale = Vector3.Lerp(k.arka.transform.localScale, Vector3.one, Time.deltaTime * 10);
+            }
+            bool isk = v.ftue >= 5 && Ekonomi.IskeleVar(v) && Oyun.Olay.Teklif == OlayYoneticisi.Tur.Yok;
+            if (iskeleBtn.gameObject.activeSelf != isk) iskeleBtn.gameObject.SetActive(isk);
+            if (isk)
+            {
+                int n = Ekonomi.Iskele(v) + 1; bool acik = Ekonomi.IskeleAcik(v); double ic = Ekonomi.IskeleMaliyet(v); bool yeter = acik && v.para >= ic;
+                iskeleYazi.text = acik ? Dil.T("iskele.kur", n, Ekonomi.MaxIskele(v), Ekonomi.Sayi(ic)) : Dil.T("iskele.kilit", n, Ekonomi.IskeleGerekenSv(v));
+                iskeleBtn.GetComponent<Image>().color = yeter ? Komur : Pasif;
+                iskeleBtn.localScale = yeter ? Vector3.one * (1 + Mathf.Sin(Time.time * 4) * 0.02f) : Vector3.one;
             }
             OlayGuncelle(); KaldirGuncelle(); RehberGuncelle(); EtiketGuncelle(); MetaGuncelle();
             if (toastT > 0) { toastT -= Time.deltaTime; var c2 = toast.color; c2.a = Mathf.Clamp01(toastT); toast.color = c2; toast.rectTransform.anchoredPosition = new Vector2(0, -420 + (1.6f - toastT) * 30); }
@@ -205,7 +220,7 @@ namespace Portlight
             var perde = Kutu(kok, "Cevrimdisi", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.1f, 0.11f, 0.15f, 0.55f)); cevrimdisi = perde.gameObject;
             var p = Kutu(perde, "Panel", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-460, -300), new Vector2(460, 300), KartRenk);
             Metin(p, "Baslik", Dil.T("hosgeldin"), 56, Komur, TextAnchor.UpperCenter, new Vector2(0, -50), new Vector2(900, 70), true, false, false, true);
-            Metin(p, "Alt", Dil.T("yokken", sn / 3600, (sn % 3600) / 60), 34, Gri, TextAnchor.UpperCenter, new Vector2(0, -130), new Vector2(880, 50), false, false, false, true);
+            Metin(p, "Alt", Dil.T("yokken", sn >= 3600 ? Dil.T("sure.sa", sn / 3600, (sn % 3600) / 60) : Dil.T("sure.dk", Math.Max(1, sn / 60))), 34, Gri, TextAnchor.UpperCenter, new Vector2(0, -130), new Vector2(880, 50), false, false, false, true);
             Metin(p, "Tutar", "+$" + Ekonomi.Sayi(k), 96, Yesil, TextAnchor.MiddleCenter, new Vector2(0, -210), new Vector2(880, 120), true, false, false, true);
             Metin(p, "Not", Dil.T("kasaya.eklendi"), 32, Gri, TextAnchor.MiddleCenter, new Vector2(0, -330), new Vector2(880, 50), false, false, false, true);
             bool ikiKat = Oyun.Mon.Uygun(Reklam.Cevrimdisi);

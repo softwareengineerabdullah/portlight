@@ -15,7 +15,8 @@ namespace Portlight
             ["kasa.dolu"] = ("Kasa ${0} · Topla", "Register ${0} · Collect"), ["kasa.bos"] = ("Kasa boş", "Register empty"),
             ["etki.rihtim"] = ("gemi / {0} sn\n{1} konteyner", "ship / {0} s\n{1} containers"), ["etki.vinc"] = ("{0}/sn\n{1} vinç", "{0}/s\n{1} crane(s)"),
             ["etki.saha"] = ("{0}/{1} dolu\n+%{2} değer", "{0}/{1} full\n+{2}% value"), ["etki.tasima"] = ("{0}/sn\ntır akışı", "{0}/s\ntruck flow"),
-            ["hosgeldin"] = ("Tekrar hoş geldin", "Welcome back"), ["yokken"] = ("Sen yokken ({0}s {1}dk) liman çalıştı", "Your port kept working ({0}h {1}m)"),
+            ["hosgeldin"] = ("Tekrar hoş geldin", "Welcome back"), ["yokken"] = ("Sen yokken liman {0} çalıştı", "Your port kept working for {0}"), ["sure.sa"] = ("{0} sa {1} dk", "{0}h {1}m"), ["sure.dk"] = ("{0} dk", "{0}m"),
+            ["iskele.kur"] = ("+ İskele {0}/{1}  ·  ${2}", "+ Berth {0}/{1}  ·  ${2}"), ["iskele.kilit"] = ("İskele {0}: Rıhtım Sv {1}", "Berth {0}: Quay Lv {1}"), ["iskele.tamam"] = ("{0}. iskele kuruldu, gemiler yan yana yanaşıyor", "Berth {0} built, ships now dock side by side"),
             ["kasaya.eklendi"] = ("Kasaya eklendi", "Added to the register"), ["harika"] = ("Harika", "Great"),
             // olaylar
             ["vip.baslik"] = ("VIP gemi bekliyor", "VIP ship waiting"), ["vip.metin"] = ("Öne alırsan yükü 3 kat değerli", "Dock it next for 3× cargo value"),

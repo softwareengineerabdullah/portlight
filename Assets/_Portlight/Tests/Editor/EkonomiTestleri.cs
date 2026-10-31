@@ -78,4 +78,32 @@ public class EkonomiTestleri
         for (int i = 0; i < 400; i++) o.Adim(0.1); Assert.AreEqual(OlayYoneticisi.Tur.Yok, o.Teklif); Assert.IsFalse(s.siradakiVip);
     }
     [Test] public void DilAnahtarlari() { Dil.Turkce = true; Assert.AreEqual("Rıhtım", Dil.T("birim.0")); Dil.Turkce = false; Assert.AreEqual("Berth", Dil.T("birim.0")); Assert.AreEqual("Lv 3", Dil.T("sv", 3)); Dil.Turkce = true; }
+    [Test] public void IskeleEsikVeSinir()
+    {
+        var v = new LimanVerisi { rihtim = 9, para = 1e30 }; var s = new LimanSim(v);
+        Assert.IsFalse(s.IskeleKur(), "rıhtım Sv 10'dan önce ikinci iskele yok");
+        v.rihtim = 200; Assert.IsTrue(s.IskeleKur()); Assert.IsTrue(s.IskeleKur()); Assert.AreEqual(3, v.iskele);
+        Assert.IsFalse(s.IskeleKur(), "şehir 1'de en fazla 3 iskele"); Assert.AreEqual(3, s.yerler.Count);
+        v.meta.sehir = 2; Assert.AreEqual(5, Ekonomi.MaxIskele(v));
+    }
+    [Test] public void IskeleArziArtirir()
+    {
+        var a = new LimanVerisi { rihtim = 30 }; var b = new LimanVerisi { rihtim = 30, iskele = 3 };
+        Assert.AreEqual(1 + 2 * Ekonomi.IskeleEtki, Ekonomi.GemiArz(b) / Ekonomi.GemiArz(a), 1e-9);
+    }
+    [Test] public void IskelelerAyniAndaBosaltir()
+    {
+        var v = new LimanVerisi { rihtim = 30, vinc = 60, saha = 60, tasima = 60, iskele = 3 }; var s = new LimanSim(v);
+        int enCok = 0;
+        for (int i = 0; i < 20 * 180; i++)
+        {
+            s.Adim(0.05); int n = 0; foreach (var y in s.yerler) if (y.asama == LimanSim.GemiAsama.Yanasik) n++; enCok = System.Math.Max(enCok, n);
+        }
+        Assert.GreaterOrEqual(enCok, 2, "birden fazla gemi aynı anda yanaşık olmalı");
+    }
+    [Test] public void FranchiseIskeleSifirlar()
+    {
+        var v = new LimanVerisi(); var m = new MetaServisi(v); v.iskele = 3; v.rihtim = 1 + (int)MetaServisi.FranchiseXp[0];
+        Assert.IsTrue(m.Franchise(1)); Assert.AreEqual(1, v.iskele);
+    }
 }

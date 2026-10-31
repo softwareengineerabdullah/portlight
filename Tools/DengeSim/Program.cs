@@ -8,6 +8,7 @@ int gunSayi = args.Length > 0 && int.TryParse(args[0], out var g0) ? g0 : 30;
 int oturum = args.Length > 1 ? int.Parse(args[1]) : 4;
 double dakika = args.Length > 2 ? double.Parse(args[2]) : 8;
 bool franchiseYok = args.Length > 3 && args[3] == "nofr";
+bool iskeleAl = !(args.Length > 4 && args[4] == "noisk");
 if (args.Length > 0 && args[0] == "kaptan") { foreach (var k in MetaServisi.Kaptanlar) Console.WriteLine($"{k.id,2} {k.ad,-14} {k.nadir,-7} {k.rol,-7} {k.bonus}"); return; }
 var r = new Random(42);
 var v = new LimanVerisi();
@@ -50,6 +51,12 @@ for (int gun = 0; gun < gunSayi; gun++)
                     double oran = (sonra - once) / c + (b == Ekonomi.Darbogaz(v) ? 1e-9 : 0);
                     if (oran > enOran || en == null) { enOran = oran; en = b; }
                 }
+                // iskele: aynı oranla yarışır (yalnız eşik geçildiyse)
+                if (iskeleAl && Ekonomi.IskeleAcik(v) && Ekonomi.IskeleMaliyet(v) <= v.para)
+                {
+                    double once = Ekonomi.GelirSn(v); v.iskele++; double sonra = Ekonomi.GelirSn(v); v.iskele--;
+                    if ((sonra - once) / Ekonomi.IskeleMaliyet(v) > enOran) { sim.IskeleKur(); Not($"iskele {v.iskele} (R{v.rihtim})"); continue; }
+                }
                 if (en == null || !sim.Yukselt(en.Value)) break;
                 meta.Say(Sayac.Yukseltme, 1);
             }
@@ -76,7 +83,7 @@ for (int gun = 0; gun < gunSayi; gun++)
             sonSv = 1;
         }
     }
-    Console.WriteLine($"gün {gun + 1,2}: xp {MetaServisi.Xp(v)} şehir {v.meta.sehir + 1} Sv {meta.Seviye,2}  birimler R{v.rihtim} V{v.vinc} S{v.saha} T{v.tasima}  gelir {Ekonomi.Sayi(Ekonomi.GelirSn(v))}/sn  💎{v.meta.elmas:0} ★{v.meta.yildiz}/{v.meta.yildizToplam} kaptan {v.meta.kaptanlar.Count}  sezon {mon.SezonSeviye}/30  ağaç {string.Join(",", v.meta.agac)}");
+    Console.WriteLine($"gün {gun + 1,2}: xp {MetaServisi.Xp(v)} şehir {v.meta.sehir + 1} Sv {meta.Seviye,2}  birimler R{v.rihtim}×{v.iskele} V{v.vinc} S{v.saha} T{v.tasima}  gelir {Ekonomi.Sayi(Ekonomi.GelirSn(v))}/sn  💎{v.meta.elmas:0} ★{v.meta.yildiz}/{v.meta.yildizToplam} kaptan {v.meta.kaptanlar.Count}  sezon {mon.SezonSeviye}/30  ağaç {string.Join(",", v.meta.agac)}");
 }
 Console.WriteLine(); foreach (var s in olaylar) Console.WriteLine(s);
 Console.WriteLine($"\naktif oyun: {aktifSn / 3600:0.0} sa, VIP {meta.Deger(Sayac.Vip)}, soğutmalı {meta.Deger(Sayac.Sogutmali)}, konteyner {Ekonomi.Sayi(meta.Deger(Sayac.Konteyner))}");
