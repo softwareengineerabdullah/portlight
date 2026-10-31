@@ -29,7 +29,7 @@ namespace Portlight
         /// Taşıma hızı (konteyner/sn).
         public static double TasimaHiz(int sv) => 0.3 * (1 + 0.18 * (sv - 1)) * Kilometre(sv);
         /// Konteyner başına gelir: rıhtım/gemi sınıfıyla büyür; saha seviyesi katma değerli hizmet bonusu verir (+%8/sv).
-        public static double KonteynerDeger(LimanVerisi v) => 2.5 * Math.Pow(1.12, v.rihtim - 1) * (1 + 0.35 * GemiSinifi(v.rihtim)) * SahaBonus(v.saha) * v.c.deger * v.c.sehirDeger;
+        public static double KonteynerDeger(LimanVerisi v) => 2.5 * Math.Pow(1.12, v.rihtim - 1) * (1 + 0.35 * GemiSinifi(v.rihtim)) * SahaBonus(v.saha) * v.c.deger * v.c.sehirDeger * v.c.gecici;
         public static double SahaBonus(int sahaSv) => 1 + 0.08 * (sahaSv - 1);
         public const double GelisSure = 6, AyrilisSure = 4;   // görsel yanaşma/ayrılma süreleri (sn)
         public const double CevrimdisiOran = 0.6, CevrimdisiSaat = 4;
@@ -78,11 +78,14 @@ namespace Portlight
         public long sonKayitUnix;
         public int surum = 2;                    // 1: M1-M2 kaydı (meta yok)
         public MetaVerisi meta = new();
+        public MagazaVerisi magaza = new();
         [NonSerialized] public Carpan c = new();   // MetaServisi.Hesapla doldurur
         /// Eski/eksik kaydı tamamlar (JsonUtility eksik alanları boş bırakabilir).
         public void Gocu()
         {
-            meta ??= new MetaVerisi(); c ??= new Carpan();
+            meta ??= new MetaVerisi(); c ??= new Carpan(); magaza ??= new MagazaVerisi();
+            if (magaza.reklamSayac == null || magaza.reklamSayac.Length < 6) magaza.reklamSayac = Boyut(magaza.reklamSayac, 6, 0);
+            magaza.alinanlar ??= new(); magaza.kozmetik ??= new();
             var m = meta;
             if (m.agac == null || m.agac.Length < 7) m.agac = Boyut(m.agac, 7, 0);
             if (m.atama == null || m.atama.Length < 5) m.atama = Boyut(m.atama, 5, -1);

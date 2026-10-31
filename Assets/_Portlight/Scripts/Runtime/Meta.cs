@@ -19,6 +19,7 @@ namespace Portlight
     public class Carpan
     {
         public double[] hiz = { 1, 1, 1, 1 };   // birim başına (Rıhtım için gemi sıklığı)
+        public double gecici = 1;   // süreli ×2 (yatırımcı reklamı, hoş geldin paketi); MonetizeServisi her karede ayarlar
         public double deger = 1, sehirDeger = 1, sehirMaliyet = 1, vip = 1, sogutmali = 1, kasa = 1, vipSans = 1;
         public double cevOran = Ekonomi.CevrimdisiOran, cevSaat = Ekonomi.CevrimdisiSaat;
         public bool otoKaldirma, otoKasa, otoVip;
@@ -120,6 +121,7 @@ namespace Portlight
         public readonly LimanVerisi v;
         MetaVerisi M => v.meta;
         public event Action<string> Bildirim;   // dil anahtarı|parametre
+        public event Action<int> SezonXp;       // görev/başarım ödülü alınınca sezon XP'si
 
         public MetaServisi(LimanVerisi veri) { v = veri; v.Gocu(); M.sonToplam = v.toplam; Hesapla(); }
 
@@ -237,7 +239,8 @@ namespace Portlight
         {
             var c = new Carpan(); var s = Sehirler[Math.Min(M.sehir, Sehirler.Length - 1)];
             c.sehirDeger = s.deger; c.sehirMaliyet = s.maliyet;
-            c.deger = YildizCarpan(M.yildizToplam) * (1 + 0.05 * AgacKademe(Dal.Gelir));
+            c.deger = YildizCarpan(M.yildizToplam) * (1 + 0.05 * AgacKademe(Dal.Gelir)) * (v.magaza != null && v.magaza.limanIzni ? MonetizeServisi.LimanIzniCarpan : 1);
+            c.gecici = v.c?.gecici ?? 1;
             double h = 1 + 0.03 * AgacKademe(Dal.Hiz); for (int i = 0; i < 4; i++) c.hiz[i] = h;
             c.cevSaat += 0.5 * AgacKademe(Dal.Cevrimdisi); c.cevOran += 0.02 * AgacKademe(Dal.Cevrimdisi);
             c.kasa = 1 + 0.15 * AgacKademe(Dal.Kasa); c.vipSans = 1 + 0.08 * AgacKademe(Dal.GemiSansi);
@@ -299,10 +302,10 @@ namespace Portlight
         public bool GorevAl(GorevKayit g)
         {
             if (g.alindi || !Tamam(g)) return false;
-            g.alindi = true; M.elmas += g.odul; return true;
+            g.alindi = true; M.elmas += g.odul; SezonXp?.Invoke(g.odul >= HaftalikOdul ? MonetizeServisi.XpSozlesme : MonetizeServisi.XpGorev); return true;
         }
         public bool BonusHazir => !M.bonusAlindi && M.gunluk.Count == 3 && M.gunluk.TrueForAll(g => g.alindi);
-        public bool BonusAl() { if (!BonusHazir) return false; M.bonusAlindi = true; M.elmas += GunlukBonus; return true; }
+        public bool BonusAl() { if (!BonusHazir) return false; M.bonusAlindi = true; M.elmas += GunlukBonus; SezonXp?.Invoke(MonetizeServisi.XpBonus); return true; }
 
         // ------------------------------------------------------------ başarımlar (8 zincir)
         public double BasarimDeger(int z) => z switch
@@ -312,7 +315,7 @@ namespace Portlight
         };
         public bool BasarimHazir(int z) => M.basarim[z] < BasarimKademe[z].Length && BasarimDeger(z) >= BasarimKademe[z][M.basarim[z]];
         public static int BasarimOdul(int kademe) => 10 * (kademe + 1);
-        public bool BasarimAl(int z) { if (!BasarimHazir(z)) return false; M.elmas += BasarimOdul(M.basarim[z]); M.basarim[z]++; return true; }
+        public bool BasarimAl(int z) { if (!BasarimHazir(z)) return false; M.elmas += BasarimOdul(M.basarim[z]); M.basarim[z]++; SezonXp?.Invoke(MonetizeServisi.XpBasarim); return true; }
         public int HazirBasarimSayisi() { int n = 0; for (int z = 0; z < 8; z++) if (BasarimHazir(z)) n++; return n; }
 
         // ------------------------------------------------------------ giriş serisi (28 günlük döngü)

@@ -24,6 +24,8 @@ namespace Portlight
 
         /// false iken yeni rastgele teklif gelmez (ilk 10 dakika rehberi sırasında).
         public bool aktif = true;
+        /// true iken fırtına ve sis gelmez (hava raporu reklamı, 20 dk).
+        public bool havaKorumasi;
 
         public void Adim(double dt)
         {
@@ -49,8 +51,8 @@ namespace Portlight
             // ağırlıklı seçim: VIP şansı (ağaç/kaptan) ve şehrin mekaniği (fiyort: sık soğutmalı + sis)
             var secenek = new System.Collections.Generic.List<(Tur, double)> { (Tur.Vip, v.c.vipSans) };
             if (v.rihtim >= 2 || v.meta?.sehir > 0) secenek.Add((Tur.Sogutmali, sehir.sogutmaliAgirlik));
-            if (v.rihtim >= 3 && FirtinaKalan <= 0) secenek.Add((Tur.Firtina, sehir.firtinaAgirlik));
-            if (sehir.sisAgirlik > 0 && SisKalan <= 0) secenek.Add((Tur.Sis, sehir.sisAgirlik));
+            if (v.rihtim >= 3 && FirtinaKalan <= 0 && !havaKorumasi) secenek.Add((Tur.Firtina, sehir.firtinaAgirlik));
+            if (sehir.sisAgirlik > 0 && SisKalan <= 0 && !havaKorumasi) secenek.Add((Tur.Sis, sehir.sisAgirlik));
             double top = 0; foreach (var x in secenek) top += x.Item2;
             double sec = r.NextDouble() * top; var tur = secenek[0].Item1;
             foreach (var x in secenek) { if (sec < x.Item2) { tur = x.Item1; break; } sec -= x.Item2; }
@@ -79,6 +81,13 @@ namespace Portlight
             }
         }
 
+        /// Hava raporu: aktif fırtına ve sisi hemen bitirir.
+        public void HavayiTemizle()
+        {
+            if (FirtinaKalan > 0) { FirtinaKalan = 0; durmaSayac = 0; sim.vincCarpan = 1; }
+            if (SisKalan > 0) { SisKalan = 0; sim.gelisCarpan = 1; }
+            if (Teklif == Tur.Firtina || Teklif == Tur.Sis) Teklif = Tur.Yok;
+        }
         public double FenerMaliyet => Math.Ceiling(Ekonomi.GelirSn(sim.v) * 30);
 
         void GemiBosaldi(LimanSim.GemiOzet o)

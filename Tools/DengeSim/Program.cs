@@ -14,6 +14,7 @@ var v = new LimanVerisi();
 var meta = new MetaServisi(v);
 var sim = new LimanSim(v); meta.Bagla(sim);
 var olay = new OlayYoneticisi(sim, 11);
+var mon = new MonetizeServisi(v, meta);
 const double dt = 0.25;
 double t = 0;   // oyun içi geçen toplam saniye (aktif + çevrimdışı)
 var olaylar = new List<string>();
@@ -23,7 +24,8 @@ double aktifSn = 0;
 
 for (int gun = 0; gun < gunSayi; gun++)
 {
-    meta.GorevKontrol(20000 + gun); meta.GirisKontrol(20000 + gun, r);
+    long gunNo = MonetizeServisi.SezonBaslangicGun + gun; mon.Adim(gunNo * 86400, gunNo);
+    meta.GorevKontrol(gunNo); meta.GirisKontrol(gunNo, r);
     for (int o = 0; o < oturum; o++)
     {
         // oturum başı: çevrimdışı kazanç (oturum araları ~ (24 sa - aktif) / oturum)
@@ -74,7 +76,7 @@ for (int gun = 0; gun < gunSayi; gun++)
             sonSv = 1;
         }
     }
-    Console.WriteLine($"gün {gun + 1,2}: xp {MetaServisi.Xp(v)} şehir {v.meta.sehir + 1} Sv {meta.Seviye,2}  birimler R{v.rihtim} V{v.vinc} S{v.saha} T{v.tasima}  gelir {Ekonomi.Sayi(Ekonomi.GelirSn(v))}/sn  💎{v.meta.elmas:0} ★{v.meta.yildiz}/{v.meta.yildizToplam} kaptan {v.meta.kaptanlar.Count}  ağaç {string.Join(",", v.meta.agac)}");
+    Console.WriteLine($"gün {gun + 1,2}: xp {MetaServisi.Xp(v)} şehir {v.meta.sehir + 1} Sv {meta.Seviye,2}  birimler R{v.rihtim} V{v.vinc} S{v.saha} T{v.tasima}  gelir {Ekonomi.Sayi(Ekonomi.GelirSn(v))}/sn  💎{v.meta.elmas:0} ★{v.meta.yildiz}/{v.meta.yildizToplam} kaptan {v.meta.kaptanlar.Count}  sezon {mon.SezonSeviye}/30  ağaç {string.Join(",", v.meta.agac)}");
 }
 Console.WriteLine(); foreach (var s in olaylar) Console.WriteLine(s);
 Console.WriteLine($"\naktif oyun: {aktifSn / 3600:0.0} sa, VIP {meta.Deger(Sayac.Vip)}, soğutmalı {meta.Deger(Sayac.Sogutmali)}, konteyner {Ekonomi.Sayi(meta.Deger(Sayac.Konteyner))}");
