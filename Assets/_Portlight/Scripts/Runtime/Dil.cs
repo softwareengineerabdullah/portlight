@@ -86,6 +86,7 @@ namespace Portlight
             ["mag.elmas100"] = ("100 elmas", "100 gems"), ["mag.elmas350"] = ("350 elmas", "350 gems"), ["mag.elmas850"] = ("850 elmas", "850 gems"), ["mag.elmas1900"] = ("1.900 elmas", "1,900 gems"), ["mag.elmas4500"] = ("4.500 elmas", "4,500 gems"),
             ["mag.elmas100.ac"] = ("", ""), ["mag.elmas350.ac"] = ("", ""), ["mag.elmas850.ac"] = ("", ""), ["mag.elmas1900.ac"] = ("", ""), ["mag.elmas4500.ac"] = ("", ""),
             ["mag.destek"] = ("Destek Paketi", "Supporter Pack"), ["mag.destek.ac"] = ("Limana martı sürüsü + teşekkürümüz", "A flock of gulls for your port + our thanks"),
+            ["haptik.acik"] = ("Titreşim açık", "Haptics on"), ["haptik.kapali"] = ("Titreşim kapalı", "Haptics off"),
             ["vip.oto"] = ("Filo kaptanı VIP gemiyi öne aldı", "Fleet captain docked the VIP ship"),
             ["sis.baslik"] = ("Sis çöktü", "Fog rolls in"), ["sis.metin"] = ("Feneri yak (${0}) ya da gemiler 60 sn seyrek gelsin", "Light the beacon (${0}) or ships arrive slower for 60 s"),
             ["sis.evet"] = ("Feneri yak", "Light it"), ["sis.hayir"] = ("Bekle", "Wait"), ["sis.fener"] = ("Fener yandı, gemiler yolunu buluyor", "Beacon lit, ships find their way"), ["sis.dagildi"] = ("Sis dağıldı", "The fog lifted"),

@@ -30,8 +30,8 @@ Material:
     - _ShadowStrength: 0.35
     - _ShoreZ: 0.5
     m_Colors:
-    - _Deep: {r: 0.23137255, g: 0.47058824, b: 0.5176471, a: 1}
+    - _Deep: {r: 0.39420158, g: 0.55942506, b: 0.60495675, a: 1}
     - _Glint: {r: 1, g: 0.97999996, b: 0.93, a: 1}
-    - _Shallow: {r: 0.56078434, g: 0.7764706, b: 0.7529412, a: 1}
+    - _Shallow: {r: 0.6263249, g: 0.7716817, b: 0.7547271, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

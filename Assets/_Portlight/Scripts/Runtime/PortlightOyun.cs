@@ -84,17 +84,17 @@ namespace Portlight
         void OnApplicationQuit() => Kaydet();
 
         // ------------------------------------------------------------ oyuncu eylemleri (arayüz çağırır)
-        public double KasaTopla() { var k = Sim.KasaTopla(); if (k > 0) { Meta.Say(Sayac.KasaTopla, 1); arayuz?.Yazi($"+${Ekonomi.Sayi(k)}", new Color(0.25f, 0.55f, 0.4f)); FtueIlerle(1); } return k; }
+        public double KasaTopla() { var k = Sim.KasaTopla(); if (k > 0) { Meta.Say(Sayac.KasaTopla, 1); Haptik.Oynat(Haptik.Tur.Hafif); arayuz?.Yazi($"+${Ekonomi.Sayi(k)}", new Color(0.25f, 0.55f, 0.4f)); FtueIlerle(1); } return k; }
         public bool kaldirmaDenendi;
         /// Mükemmel kaldırma: oyuncu doğru anda dokunursa bu gemi %20 hızlı boşalır.
-        public void KaldirmaSonuc(bool basarili) { kaldirmaDenendi = true; if (basarili) { Sim.kaldirmaBonus = 1.2; Meta.Say(Sayac.Kaldirma, 1); } arayuz?.Yazi(Dil.T(basarili ? "kaldir.mukemmel" : "kaldir.kacti"), basarili ? new Color(0.25f, 0.55f, 0.4f) : new Color(0.45f, 0.45f, 0.5f)); if (FtueIlerle(3)) Olay.TeklifEt(OlayYoneticisi.Tur.Vip); }
-        public void OlaySec(bool evet) { Olay.Sec(evet); FtueIlerle(4); }
+        public void KaldirmaSonuc(bool basarili) { kaldirmaDenendi = true; if (basarili) { Sim.kaldirmaBonus = 1.2; Meta.Say(Sayac.Kaldirma, 1); if (!Veri.c.otoKaldirma) Haptik.Oynat(Haptik.Tur.Orta); } arayuz?.Yazi(Dil.T(basarili ? "kaldir.mukemmel" : "kaldir.kacti"), basarili ? new Color(0.25f, 0.55f, 0.4f) : new Color(0.45f, 0.45f, 0.5f)); if (FtueIlerle(3)) Olay.TeklifEt(OlayYoneticisi.Tur.Vip); }
+        public void OlaySec(bool evet) { Haptik.Oynat(Haptik.Tur.Sert); Olay.Sec(evet); FtueIlerle(4); }
         /// İlk 10 dakika: beklenen adım tamamlandıysa bir sonrakine geçer.
         public bool FtueIlerle(int adim) { if (Veri.ftue != adim) return false; Veri.ftue++; Kaydet(); return true; }
         public Vector3 GemiDunyaKonum => aktifGemi != null && aktifGemi.go ? aktifGemi.go.transform.position + Vector3.up * 3f : Vector3.zero;
-        public bool Yukselt(Birim b) { var ok = Sim.Yukselt(b); if (ok) { Meta.Say(Sayac.Yukseltme, 1); VincleriGuncelle(); FtueIlerle(2); Kaydet(); } return ok; }
+        public bool Yukselt(Birim b) { var ok = Sim.Yukselt(b); if (ok) { Meta.Say(Sayac.Yukseltme, 1); Haptik.Oynat(Haptik.Tur.Hafif); VincleriGuncelle(); FtueIlerle(2); Kaydet(); } return ok; }
         /// Franchise: limanı sat, ★ al, hedef şehirde baştan başla (sahnedeki görseller sıfırlanır).
-        public bool Franchise(int sehir) { int acik = Veri.meta.acikSehir; if (!Meta.Franchise(sehir)) return false; if (Veri.meta.acikSehir > acik) Mon.SehirAcildi(Simdi()); GorselSifirla(); Kaydet(); return true; }
+        public bool Franchise(int sehir) { int acik = Veri.meta.acikSehir; if (!Meta.Franchise(sehir)) return false; if (Veri.meta.acikSehir > acik) Mon.SehirAcildi(Simdi()); Haptik.Oynat(Haptik.Tur.Basari); GorselSifirla(); Kaydet(); return true; }
 
         // ------------------------------------------------------------ ödüllü reklam + mağaza
         /// Ödüllü reklam: Liman İzni varsa izlemeden, yoksa reklam bitince ödül. tutar: çevrimdışı ×2 için ek kazanç.
@@ -116,7 +116,7 @@ namespace Portlight
         void Onaylandi(string id, string islem)
         {
             if (!Mon.Ver(id, Simdi(), r, islem)) return;
-            arayuz?.Yazi(Dil.T("mag.tesekkur"), new Color(0.85f, 0.64f, 0.25f)); Kaydet();
+            Haptik.Oynat(Haptik.Tur.Basari); arayuz?.Yazi(Dil.T("mag.tesekkur"), new Color(0.85f, 0.64f, 0.25f)); Kaydet();
         }
 
         // ------------------------------------------------------------ kaptan otomasyonu + günlük işler

@@ -37,6 +37,9 @@ namespace Portlight
             var ic = Kutu(panel, "Ic", Vector2.zero, Vector2.one, new Vector2(36, 120), new Vector2(-36, -200), KartRenk);
             Metin(ic, "Baslik", Dil.T("liman"), 56, Komur, TextAnchor.UpperLeft, new Vector2(44, -40), new Vector2(600, 70), true);
             Dugme(ic, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-250, -126), new Vector2(-34, -34), Dil.T("kapat"), true, PanelKapat, Pasif);
+            Text hap = null;
+            var hb = Dugme(ic, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-560, -126), new Vector2(-270, -34), "", true, () => { Haptik.Acik = !Haptik.Acik; hap.text = Dil.T(Haptik.Acik ? "haptik.acik" : "haptik.kapali"); Haptik.Oynat(Haptik.Tur.Hafif); }, Komur);
+            hap = hb.GetComponentInChildren<Text>(); hap.fontSize = 28; hap.text = Dil.T(Haptik.Acik ? "haptik.acik" : "haptik.kapali");
             float gen = (1170 - 72 - 60 - 5 * 10) / 6f;
             for (int i = 0; i < 6; i++)
             {
@@ -172,7 +175,7 @@ namespace Portlight
         {
             var m = Meta; int once = Oyun.Veri.meta.kaptanlar.Count;
             int id = m.SandikAc(sandikR); if (id < 0) return;
-            var t = MetaServisi.Kaptanlar[id]; bool yeni = Oyun.Veri.meta.kaptanlar.Count > once;
+            Haptik.Oynat(Haptik.Tur.Basari); var t = MetaServisi.Kaptanlar[id]; bool yeni = Oyun.Veri.meta.kaptanlar.Count > once;
             if (yeni && m.Atanan(t.rol) < 0) m.Ata(id);
             Yazi(yeni ? Dil.T("kap.yeni", t.ad) : Dil.T("kap.kopya", t.ad, m.Kaptan(id).sv), NadirRenk[(int)t.nadir]);
             Oyun.Kaydet(); PanelYenile();
