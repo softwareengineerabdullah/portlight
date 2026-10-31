@@ -22,8 +22,17 @@ public static class Derleme
         PlayerSettings.SetScriptingBackend(UnityEditor.Build.NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
         PlayerSettings.SplashScreen.showUnityLogo = false; PlayerSettings.SplashScreen.show = false;
         PlayerSettings.runInBackground = false;
-        ReklamAyarla();
+        ReklamAyarla(); IkonAyarla();
         AssetDatabase.SaveAssets();
+    }
+
+    /// Uygulama simgesi (geçici: altın saatte deniz feneri, 1024 px, saydamlık yok). Unity tüm boyutları bundan üretir.
+    const string Ikon = "Assets/_Portlight/UI/Ikon/ikon.png";
+    static void IkonAyarla()
+    {
+        AssetDatabase.ImportAsset(Ikon); var imp = (TextureImporter)AssetImporter.GetAtPath(Ikon);
+        if (imp != null) { imp.textureType = TextureImporterType.Default; imp.alphaSource = TextureImporterAlphaSource.None; imp.mipmapEnabled = false; imp.npotScale = TextureImporterNPOTScale.None; imp.maxTextureSize = 1024; imp.textureCompression = TextureImporterCompression.Uncompressed; imp.SaveAndReimport(); }
+        var t = AssetDatabase.LoadAssetAtPath<Texture2D>(Ikon); if (t) PlayerSettings.SetIcons(UnityEditor.Build.NamedBuildTarget.Unknown, new[] { t }, IconKind.Any);
     }
 
     // AdMob uygulama kimlikleri: şimdilik Google test uygulaması. Portlight AdMob'da açılınca gerçekleriyle değiştir (AdMobReklam.Birim ile birlikte).
