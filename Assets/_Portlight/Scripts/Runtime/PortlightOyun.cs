@@ -50,7 +50,8 @@ namespace Portlight
             Sim = new LimanSim(Veri); Meta.Bagla(Sim);
             Mon = new MonetizeServisi(Veri, Meta); Mon.Adim(Simdi(), YerelGun());
             Sim.GemiGeldi += GemiGeldi;
-            Sim.GemiYanasti += _ => kaldirmaDenendi = false;   // her yanaşan gemide bir mükemmel kaldırma şansı
+            Sim.GemiYanasti += _ => kaldirmaDenendi = false;
+            Sim.InsaatBitti += InsaatBitti;   // her yanaşan gemide bir mükemmel kaldırma şansı
             Sim.GemiAyrildi += () => { int i = Sim.sonOlayYer; if (i < gemiler.Count) gemiler[i]?.Ayril(); };
             Olay = new OlayYoneticisi(Sim);
             Application.targetFrameRate = 60;
@@ -73,7 +74,8 @@ namespace Portlight
             gorunum?.Uygula(Veri.meta.sehir);
             TekneUret("Yelkenli", Vector3.zero, 0); TekneUret("Yelkenli", Vector3.zero, 0); TekneUret("Balikci", Vector3.zero, 0); TekneleriYerlestir();
             for (int i = 0; i < vincArabalari.Length; i++) vincListe.Add(new VincDurum { araba = vincArabalari[i], yer = 0, sahne = i });
-            for (int i = 1; i < Ekonomi.Iskele(Veri); i++) IskeleGorsel(i, false);
+            for (int i = 1; i < Ekonomi.Iskele(Veri); i++) { if (Ekonomi.IskeleHazir(Veri, i)) IskeleGorsel(i, false); else Santiye(i); }
+            DokunmaAlani(transform, 0, new Vector3(0, 0.3f, -2.2f), new Vector3(22, 1.2f, 5)); AnaIskeleVinc();
             VincleriGuncelle(); KameraSinir();
         }
 
@@ -107,9 +109,21 @@ namespace Portlight
         public bool IskeleKur()
         {
             if (!Sim.IskeleKur()) return false;
-            int i = Ekonomi.Iskele(Veri) - 1; Meta.Say(Sayac.Yukseltme, 1); Haptik.Oynat(Haptik.Tur.Basari);
-            IskeleGorsel(i, true); KameraSinir(); Camera.main?.GetComponent<KameraKontrol>()?.Odakla(new Vector3(IskeleX(i), 0, -2));
-            arayuz?.Yazi(Dil.T("iskele.tamam", i + 1), new Color(0.85f, 0.64f, 0.25f)); Kaydet(); return true;
+            int i = Ekonomi.Iskele(Veri) - 1; Meta.Say(Sayac.Yukseltme, 1); Haptik.Oynat(Haptik.Tur.Orta);
+            if (Ekonomi.IskeleHazir(Veri, i)) IskeleGorsel(i, true); else Santiye(i);
+            KameraSinir(); Camera.main?.GetComponent<KameraKontrol>()?.Odakla(new Vector3(IskeleX(i), 0, -2));
+            arayuz?.IskeleKartAc(i); Kaydet(); return true;
+        }
+        public bool DalYukselt(int yer, int dal)
+        {
+            if (!Sim.DalYukselt(yer, dal)) return false;
+            Meta.Say(Sayac.Yukseltme, 1); Haptik.Oynat(Haptik.Tur.Orta); Kaydet(); return true;
+        }
+        /// Süren inşaatı elmasla hemen bitirir.
+        public bool InsaatElmasla()
+        {
+            if (Veri.insaatYer < 0) return false; int c = Ekonomi.HizlandirElmas(Veri.insaatKalan); if (Veri.meta.elmas < c) return false;
+            Veri.meta.elmas -= c; Sim.InsaatBitir(); return true;
         }
         /// Franchise: limanı sat, ★ al, hedef şehirde baştan başla (sahnedeki görseller sıfırlanır).
         public bool Franchise(int sehir) { int acik = Veri.meta.acikSehir; if (!Meta.Franchise(sehir)) return false; if (Veri.meta.acikSehir > acik) Mon.SehirAcildi(Simdi()); Haptik.Oynat(Haptik.Tur.Basari); GorselSifirla(); gorunum?.Uygula(Veri.meta.sehir); TekneleriYerlestir(); Kaydet(); return true; }
@@ -123,6 +137,7 @@ namespace Portlight
             {
                 if (!Mon.OdulVer(yer, tutar)) return;
                 if (yer == Reklam.HavaRaporu) Olay.HavayiTemizle();
+                if (yer == Reklam.Insaat) Sim.InsaatIlerle(1800);
                 if (yer == Reklam.VipAninda) { Olay.Sec(true); Sim.kuyruk = Math.Max(Sim.kuyruk, 1); Sim.gemiSayac = 0; }
                 Kaydet(); sonra?.Invoke();
             }
@@ -167,6 +182,7 @@ namespace Portlight
         void CevrimdisiUygula()
         {
             var sn = Simdi() - Veri.sonKayitUnix; if (sn < 60 || Veri.sonKayitUnix == 0) return;
+            Sim.InsaatIlerle(sn);   // inşaat çevrimdışında da sürer
             var k = Ekonomi.CevrimdisiKazanc(Veri, sn); if (k < 1) return;
             Veri.kasa += k; Veri.toplam += k; arayuz?.CevrimdisiGoster(k, sn);
         }
@@ -179,8 +195,10 @@ namespace Portlight
             Sim.Sifirla();
             foreach (var d in vincListe) { if (d.yuk) Destroy(d.yuk); d.yuk = null; d.faz = 0; d.t = 0; d.zGemi = 0; }
             // ek iskeleler (ve vinçleri) yeni şehirde yok
-            vincListe.RemoveAll(d => d.yer > 0);
+            vincListe.RemoveAll(d => d.yer > 0 || d.sahne < 0);
             foreach (var k in iskeleKok) if (k) Destroy(k.gameObject); iskeleKok.Clear();
+            foreach (var s in santiye.Values) if (s) Destroy(s.gameObject); santiye.Clear();
+            if (anaUcuncuVinc) { Destroy(anaUcuncuVinc); anaUcuncuVinc = null; }
             VincleriGuncelle(); KameraSinir();
         }
 
@@ -322,24 +340,24 @@ namespace Portlight
             }
             parca.Add(Kutu("cimen", new Vector3(xc - 1, -0.425f, -15f), new Vector3(20, 0.6f, 18)));
             parca.Add(Kutu("asfalt", new Vector3(xc - 1, -0.115f, -15.55f), new Vector3(20, 0.01f, 1.5f)));   // şehir yolu batıya uzar
-            parca.Add(Kutu("beton", new Vector3(xc - 1, -0.3f, -3.5f), new Vector3(20, 0.6f, 5)));
+            parca.Add(Kutu("beton", new Vector3(xc - 1, -0.3f, -5f), new Vector3(20, 0.6f, 8)));
+            DokunmaAlani(kok, i, new Vector3(xc - 1, 0.3f, -3.5f), new Vector3(20, 1.2f, 7));
             parca.Add(Kutu("asfalt", new Vector3(xc - 1, 0.002f, -2.6f), new Vector3(20, 0.004f, 1.0f)));
             for (int k = 0; k < 10; k++) parca.Add(katalog.Uret("Rihtim", kok, new Vector3(xc - 2 - 2f * k, 0, -1), 0).transform);
             foreach (var dx in new[] { -16f, -8f, 0f }) parca.Add(katalog.Uret("Direk", kok, new Vector3(xc + dx - 2, 0, -2.0f), 90).transform);
-            var vinc = katalog.Uret("Vinc", kok, new Vector3(xc + 0.4f, 0, -1.2f), 0, new Dictionary<string, string> { ["terra"] = i % 2 == 0 ? "terra" : "petrol" });
-            if (i % 2 == 1) foreach (var rd in vinc.GetComponentsInChildren<Renderer>()) { var ms = rd.sharedMaterials; for (int m = 0; m < ms.Length; m++) if (ms[m] == katalog.Malzeme("terra")) ms[m] = katalog.Malzeme("petrol"); rd.sharedMaterials = ms; }
-            parca.Add(vinc.transform);
-            var araba = vinc.transform.Find("VincAraba"); if (araba) vincListe.Add(new VincDurum { araba = araba, kok = vinc, yer = i });
-            // önlükte birkaç istif (boş görünmesin)
-            for (int k = 0; k < 3; k++) parca.Add(katalog.Uret(k == 1 ? "Konteyner40" : "Konteyner", kok, new Vector3(xc - 12 + k * 1.4f, 0, -4.6f), 0, new Dictionary<string, string> { ["govde"] = Sec(Kont) }).transform);
+            for (int k = 0; k < Ekonomi.IskeleK(Veri, i).ray; k++) parca.Add(VincKur(i, k, kok).transform);
+            if (Ekonomi.IskeleK(Veri, i).palamar >= 2) parca.Add(katalog.Uret("Romorkor", kok, new Vector3(xc + 9f, -0.62f, 2.4f), 180).transform);
+            // önlükte istifler (boş görünmesin) ve doğrudan yükleme hattında bekleyen tırlar
+            for (int k = 0; k < 3; k++) parca.Add(katalog.Uret(k == 1 ? "Konteyner40" : "Konteyner", kok, new Vector3(xc - 16 + k * 1.4f, 0, -6.2f), 0, new Dictionary<string, string> { ["govde"] = Sec(Kont) }).transform);
+            for (int k = 0; k < 2 * (Ekonomi.IskeleK(Veri, i).dogrudan - 1); k++) parca.Add(katalog.Uret("TirCift", kok, new Vector3(xc - 4 - k * 2.6f, 0, -4.2f), 0, new Dictionary<string, string> { ["govde"] = Sec(AracRenk) }).transform);
             // arka: depo, yük grubu, park etmiş tır, çam sırası
-            parca.Add(katalog.Uret("Depo", kok, new Vector3(xc - 13, 0, -8.6f), 0).transform);
-            parca.Add(katalog.Uret("YukGrubu", kok, new Vector3(xc - 6, 0, -8.2f), 0).transform);
-            for (int k = 0; k < 2; k++) parca.Add(katalog.Uret("Tir", kok, new Vector3(xc - 3 + k * 0.9f, 0, -8.4f), 90, new Dictionary<string, string> { ["govde"] = Sec(AracRenk) }).transform);
+            parca.Add(katalog.Uret("Depo", kok, new Vector3(xc - 13, 0, -10.6f), 0).transform);
+            parca.Add(katalog.Uret("YukGrubu", kok, new Vector3(xc - 6, 0, -10.2f), 0).transform);
+            for (int k = 0; k < 2; k++) parca.Add(katalog.Uret("Tir", kok, new Vector3(xc - 3 + k * 0.9f, 0, -10.4f), 90, new Dictionary<string, string> { ["govde"] = Sec(AracRenk) }).transform);
             var ra = new System.Random(i * 31);
             for (int k = 0; k < 16; k++)
             {
-                float x = xc - 19 + (float)ra.NextDouble() * 18, z = -12.5f - (float)ra.NextDouble() * 8, h = 1.1f + (float)ra.NextDouble() * 0.9f;
+                float x = xc - 19 + (float)ra.NextDouble() * 18, z = -12.8f - (float)ra.NextDouble() * 8, h = 1.1f + (float)ra.NextDouble() * 0.9f;
                 var c = new GameObject("Cam"); c.transform.SetParent(kok, false); c.transform.localPosition = new Vector3(x, -0.1f, z); c.transform.localScale = new Vector3(0.38f + h * 0.08f, h, 0.38f + h * 0.08f);
                 c.AddComponent<MeshFilter>().sharedMesh = KoniMesh; c.AddComponent<MeshRenderer>().sharedMaterial = katalog.Malzeme(ra.NextDouble() < 0.6 ? "petrol" : "adacayi"); parca.Add(c.transform);
             }
@@ -361,6 +379,66 @@ namespace Portlight
                 koniMesh = new Mesh { name = "Koni" }; koniMesh.SetVertices(v); koniMesh.SetTriangles(t, 0); koniMesh.RecalculateNormals(); return koniMesh;
             }
         }
+        /// i. iskelenin k. vinci (ray seviyesi kadar). Ek iskelelerde terra/petrol sırayla.
+        GameObject VincKur(int i, int k, Transform kok)
+        {
+            float xc = IskeleX(i) - 0.6f, x = i == 0 ? 8.4f : xc + 0.4f - 6.6f * k; bool petrol = (i + k) % 2 == 1;
+            var vinc = katalog.Uret("Vinc", kok, new Vector3(x, 0, -1.2f), 0);
+            if (petrol) foreach (var rd in vinc.GetComponentsInChildren<Renderer>()) { var ms = rd.sharedMaterials; for (int m = 0; m < ms.Length; m++) if (ms[m] == katalog.Malzeme("terra")) ms[m] = katalog.Malzeme("petrol"); rd.sharedMaterials = ms; }
+            var araba = vinc.transform.Find("VincAraba"); if (araba) vincListe.Add(new VincDurum { araba = araba, kok = vinc, yer = i });
+            return vinc;
+        }
+        static void DokunmaAlani(Transform kok, int yer, Vector3 merkez, Vector3 boyut)
+        {
+            var d = new GameObject("Dokunma"); d.transform.SetParent(kok, false); d.transform.localPosition = merkez;
+            d.AddComponent<BoxCollider>().size = boyut; d.AddComponent<Dokunulur>().iskele = yer;
+        }
+        /// Yeni iskele inşaatı sürerken: yarım önlük, mobil vinç, şamandıralar, istif. Bitince IskeleGorsel ile değişir.
+        readonly Dictionary<int, Transform> santiye = new();
+        void Santiye(int i)
+        {
+            var kok = new GameObject("Santiye" + i).transform; kok.SetParent(transform.parent, false); santiye[i] = kok;
+            float xc = IskeleX(i) - 0.6f;
+            var g = GameObject.CreatePrimitive(PrimitiveType.Cube); Destroy(g.GetComponent<Collider>()); g.transform.SetParent(kok, false);
+            g.transform.localPosition = new Vector3(xc - 1, -0.45f, -5f); g.transform.localScale = new Vector3(20, 0.6f, 8); g.GetComponent<MeshRenderer>().sharedMaterial = katalog.Malzeme("kum");
+            for (int k = 0; k < 4; k++) katalog.Uret("Rihtim", kok, new Vector3(xc - 2 - 2f * k, 0, -1), 0);
+            katalog.Uret("MobilVinc", kok, new Vector3(xc - 9, 0, -2.5f), 200, new Dictionary<string, string> { ["govde"] = "okra" });
+            foreach (var x in new[] { -11f, -14f, -17f }) katalog.Uret("Samandira", kok, new Vector3(xc + x, -0.42f, 0.6f), 0, new Dictionary<string, string> { ["govde"] = "okra" });
+            for (int k = 0; k < 3; k++) katalog.Uret("Konteyner", kok, new Vector3(xc - 14, k * 0.52f, -6f), 0, new Dictionary<string, string> { ["govde"] = "okra" });
+            DokunmaAlani(kok, i, new Vector3(xc - 1, 0.3f, -3.5f), new Vector3(20, 1.2f, 7));
+        }
+        void InsaatBitti(int yer, int dal)
+        {
+            Haptik.Oynat(Haptik.Tur.Basari);
+            if (dal == Ekonomi.DalYeni)
+            {
+                if (santiye.TryGetValue(yer, out var s)) { Destroy(s.gameObject); santiye.Remove(yer); }
+                IskeleGorsel(yer, true); arayuz?.Yazi(Dil.T("iskele.tamam", yer + 1), new Color(0.85f, 0.64f, 0.25f));
+            }
+            else
+            {
+                IskeleYenile(yer);
+                arayuz?.Yazi(Dil.T("isk.hazir", yer + 1, Dil.T("isk.dal." + dal), Ekonomi.DalSv(Veri, yer, dal)), new Color(0.85f, 0.64f, 0.25f));
+            }
+            Kaydet();
+        }
+        /// Dal yükseltmesi sonrası iskele görselini yeniden kurar (vinç sayısı, römorkör, tırlar).
+        void IskeleYenile(int yer)
+        {
+            if (yer == 0) { AnaIskeleVinc(); return; }
+            vincListe.RemoveAll(d => { if (d.yer != yer) return false; if (d.yuk) Destroy(d.yuk); return true; });
+            int idx = iskeleKok.FindIndex(t => t && t.name == "Iskele" + yer); if (idx >= 0) { Destroy(iskeleKok[idx].gameObject); iskeleKok.RemoveAt(idx); }
+            IskeleGorsel(yer, false);
+        }
+        GameObject anaUcuncuVinc;
+        /// Ana iskele: sahne vinçleri (vinç Sv 10'da 2.) + ray Sv 3'te üçüncü vinç.
+        void AnaIskeleVinc()
+        {
+            bool gerek = Ekonomi.IskeleK(Veri, 0).ray >= 3;
+            if (gerek && !anaUcuncuVinc) anaUcuncuVinc = VincKur(0, 2, transform.parent);
+            else if (!gerek && anaUcuncuVinc) { vincListe.RemoveAll(d => d.kok == anaUcuncuVinc); Destroy(anaUcuncuVinc); anaUcuncuVinc = null; }
+        }
+
         System.Collections.IEnumerator Insa(List<Transform> parca)
         {
             var hedef = new Vector3[parca.Count]; for (int i = 0; i < parca.Count; i++) { hedef[i] = parca[i].localScale; parca[i].localScale = new Vector3(hedef[i].x, 0.001f, hedef[i].z); }

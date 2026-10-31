@@ -82,7 +82,7 @@ public class EkonomiTestleri
     {
         var v = new LimanVerisi { rihtim = 9, para = 1e30 }; var s = new LimanSim(v);
         Assert.IsFalse(s.IskeleKur(), "rıhtım Sv 10'dan önce ikinci iskele yok");
-        v.rihtim = 200; Assert.IsTrue(s.IskeleKur()); Assert.IsTrue(s.IskeleKur()); Assert.AreEqual(3, v.iskele);
+        v.rihtim = 200; Assert.IsTrue(s.IskeleKur()); Assert.IsFalse(s.IskeleKur(), "inşaat ekibi meşgul"); s.InsaatBitir(); Assert.IsTrue(s.IskeleKur()); s.InsaatBitir(); Assert.AreEqual(3, v.iskele);
         Assert.IsFalse(s.IskeleKur(), "şehir 1'de en fazla 3 iskele"); Assert.AreEqual(3, s.yerler.Count);
         v.meta.sehir = 2; Assert.AreEqual(5, Ekonomi.MaxIskele(v));
     }
@@ -143,4 +143,18 @@ public class EkonomiTestleri
         v.meta.yildizToplam = 100; Assert.IsTrue(m.SehirAcilabilir(2)); Assert.IsFalse(m.SehirAcilabilir(3), "şehirler sırayla açılır");
     }
     [Test] public void GelgitDalgasi() { var v = new LimanVerisi(); v.meta.sehir = 4; Assert.AreEqual(1.4, Ekonomi.Gelgit(v, 150), 1e-9); Assert.AreEqual(0.6, Ekonomi.Gelgit(v, 450), 1e-9); v.meta.sehir = 0; Assert.AreEqual(1, Ekonomi.Gelgit(v, 150)); }
+    [Test] public void IskeleInsaatiSureli()
+    {
+        var v = new LimanVerisi { rihtim = 200, para = 1e30 }; var s = new LimanSim(v);
+        Assert.IsTrue(s.IskeleKur()); Assert.IsFalse(Ekonomi.IskeleHazir(v, 1), "inşaat bitmeden iskele çalışmaz"); Assert.AreEqual(1, Ekonomi.HazirIskele(v));
+        s.InsaatIlerle(Ekonomi.InsaatSure(v, 1, Ekonomi.DalYeni) + 1); Assert.IsTrue(Ekonomi.IskeleHazir(v, 1));
+        double once = Ekonomi.VincHizV(v); Assert.IsTrue(s.DalYukselt(0, 0)); Assert.AreEqual(once, Ekonomi.VincHizV(v), 1e-9, "yükseltme bitene kadar eski seviye");
+        s.InsaatBitir(); Assert.AreEqual(2, v.iskeleler[0].ray); Assert.Greater(Ekonomi.VincHizV(v), once);
+        Assert.AreEqual(1, Ekonomi.HizlandirElmas(30)); Assert.AreEqual(3, Ekonomi.HizlandirElmas(500)); Assert.AreEqual(6, Ekonomi.HizlandirElmas(900));
+    }
+    [Test] public void DogrudanYuklemeTasimayiRahatlatir()
+    {
+        var v = new LimanVerisi { tasima = 5 }; double once = Ekonomi.TasimaEtkin(v); v.Gocu(); v.iskeleler[0].dogrudan = 3;
+        Assert.AreEqual(once / 0.7, Ekonomi.TasimaEtkin(v), 1e-9);
+    }
 }

@@ -11,7 +11,8 @@ namespace Portlight
         public Vector2 xSinir = new(-8, 10), zSinir = new(-12, 6);
         public float minBoyut = 9, maxBoyut = 20;
         Camera cam; Vector3 hedef; Vector2? oncekiPoz; float? oncekiMesafe; bool uiUstunde;
-        Vector3? odakHedef;   // Odakla(): kamera yere bu noktaya yumuşakça kayar (dokununca iptal)
+        Vector3? odakHedef;
+        Vector2 basPoz; float basT, yol;   // dokunma (kaydırmadan kısa basış) algısı   // Odakla(): kamera yere bu noktaya yumuşakça kayar (dokununca iptal)
 
         void Awake() { cam = GetComponent<Camera>(); hedef = Odak(); }
         Vector3 Odak() { var r = new Ray(transform.position, transform.forward); var t = -r.origin.y / r.direction.y; return r.origin + r.direction * t; }
@@ -28,6 +29,7 @@ namespace Portlight
                 if (d.magnitude < 0.05f) odakHedef = null;
             }
             var ts = Touchscreen.current;
+            if (ts != null && ts.touches.Count > 0 && ts.touches[0].press.wasReleasedThisFrame) Birakti(ts.touches[0].position.ReadValue());
             if (ts != null && ts.touches.Count > 0 && ts.touches[0].isInProgress)
             {
                 int n = 0; foreach (var t in ts.touches) if (t.isInProgress) n++;
@@ -39,16 +41,23 @@ namespace Portlight
             var fare = Mouse.current; if (fare == null) { oncekiPoz = null; return; }
             var tekerlek = fare.scroll.ReadValue().y; if (Mathf.Abs(tekerlek) > 0.01f) Yakinlas(tekerlek > 0 ? 0.92f : 1.08f);
             if (fare.leftButton.isPressed) Kaydir(fare.position.ReadValue(), fare.leftButton.wasPressedThisFrame); else oncekiPoz = null;
+            if (fare.leftButton.wasReleasedThisFrame) Birakti(fare.position.ReadValue());
         }
         void Kaydir(Vector2 p, bool yeniBasildi)
         {
-            if (yeniBasildi) { odakHedef = null; uiUstunde = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject(); oncekiPoz = p; return; }
+            if (yeniBasildi) { basPoz = p; basT = Time.unscaledTime; yol = 0; odakHedef = null; uiUstunde = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject(); oncekiPoz = p; return; }
             if (uiUstunde || !oncekiPoz.HasValue) { oncekiPoz = p; return; }
-            var d = p - oncekiPoz.Value; oncekiPoz = p;
+            var d = p - oncekiPoz.Value; oncekiPoz = p; yol += d.magnitude;
             float birim = cam.orthographicSize * 2 / Screen.height;
             var sag = transform.right; var ileri = Vector3.ProjectOnPlane(transform.up, Vector3.up).normalized;
             var hareket = (-sag * d.x - ileri * d.y / Mathf.Sin(transform.eulerAngles.x * Mathf.Deg2Rad)) * birim;
             transform.position += hareket; Sinirla();
+        }
+        /// Kısa ve kaymayan basış = dokunma: dünyadaki nesneye (iskele, ofis) iletilir.
+        void Birakti(Vector2 p)
+        {
+            if (uiUstunde || yol > 18 || Time.unscaledTime - basT > 0.45f) return;
+            if (Physics.Raycast(cam.ScreenPointToRay(p), out var hit, 500)) hit.collider.GetComponentInParent<Dokunulur>()?.Dokun();
         }
         void Yakinlas(float k) { cam.orthographicSize = Mathf.Clamp(cam.orthographicSize * k, minBoyut, maxBoyut); }
         void Sinirla()

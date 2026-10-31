@@ -4,13 +4,13 @@ using System.Collections.Generic;
 namespace Portlight
 {
     /// Ödüllü reklam yerleri (GDD §9.1). Hepsi isteğe bağlı; zorla geçiş reklamı yok.
-    public enum Reklam { Yatirimci = 0, Cevrimdisi = 1, VipAninda = 2, HavaRaporu = 3, SeriKoruma = 4, Sandik = 5 }
+    public enum Reklam { Yatirimci = 0, Cevrimdisi = 1, VipAninda = 2, HavaRaporu = 3, SeriKoruma = 4, Sandik = 5, Insaat = 6 }
     public enum OdulTur { Elmas, Kaptan, Kozmetik }
 
     [Serializable]
     public class MagazaVerisi
     {
-        public long reklamGun = -1; public int[] reklamSayac = new int[6];
+        public long reklamGun = -1; public int[] reklamSayac = new int[7];
         public long seriKorumaHafta = -1;
         public long yatBitis, x2Bitis, havaBitis;     // unix sn
         public long ilkAcilis, sehirPaketBitis;        // süreli teklifler
@@ -30,7 +30,7 @@ namespace Portlight
     public class MonetizeServisi
     {
         public const string Onek = "com.tolakstudio.portlight.";
-        public static readonly int[] GunlukSinir = { 6, 99, 99, 3, 99, 1 };   // VIP ve çevrimdışı: olay başına 1 (arayüz denetler); seri koruma haftada 1
+        public static readonly int[] GunlukSinir = { 6, 99, 99, 3, 99, 1, 6 };   // inşaat: günde 6 kez −30 dk   // VIP ve çevrimdışı: olay başına 1 (arayüz denetler); seri koruma haftada 1
         public const int YatSure = 15 * 60, HavaSure = 20 * 60, HosgeldinSure = 48 * 3600, SehirPaketSure = 24 * 3600, X2PaketSure = 3 * 86400;
         public const double LimanIzniCarpan = 1.5;
         public static readonly Urun[] Urunler =

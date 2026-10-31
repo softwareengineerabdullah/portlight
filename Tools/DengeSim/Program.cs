@@ -21,7 +21,7 @@ double t = 0;   // oyun içi geçen toplam saniye (aktif + çevrimdışı)
 var olaylar = new List<string>();
 void Not(string s) { olaylar.Add($"gün {t / 86400 + 1:0.0} ({t / 3600:0.0} sa): {s}"); }
 bool panamax = false, kaptan = false; int sonSv = 1;
-double aktifSn = 0;
+double aktifSn = 0; int dalSay = 0;
 
 for (int gun = 0; gun < gunSayi; gun++)
 {
@@ -31,7 +31,7 @@ for (int gun = 0; gun < gunSayi; gun++)
     {
         // oturum başı: çevrimdışı kazanç (oturum araları ~ (24 sa - aktif) / oturum)
         double ara = (86400 - oturum * dakika * 60) / oturum;
-        if (gun + o > 0) { v.kasa += Ekonomi.CevrimdisiKazanc(v, ara); v.toplam += Ekonomi.CevrimdisiKazanc(v, ara); t += ara; }
+        if (gun + o > 0) { sim.InsaatIlerle(ara); v.kasa += Ekonomi.CevrimdisiKazanc(v, ara); v.toplam += Ekonomi.CevrimdisiKazanc(v, ara); t += ara; }
         double son = dakika * 60, kasaT = 0;
         for (double s = 0; s < son; s += dt)
         {
@@ -59,6 +59,23 @@ for (int gun = 0; gun < gunSayi; gun++)
                 {
                     double once = Ekonomi.GelirSn(v); v.iskele++; double sonra = Ekonomi.GelirSn(v); v.iskele--;
                     if ((sonra - once) / Ekonomi.IskeleMaliyet(v) > enOran) { sim.IskeleKur(); Not($"iskele {v.iskele} (R{v.rihtim})"); continue; }
+                }
+                // iskele dalları: aynı oranla yarışır (inşaat ekibi boşsa)
+                if (iskeleAl && v.insaatYer < 0)
+                {
+                    int eY = -1, eD = -1; double eO = enOran;
+                    for (int yer = 0; yer < Ekonomi.Iskele(v); yer++)
+                        for (int dal = 0; dal < 3; dal++)
+                        {
+                            if (!Ekonomi.IskeleHazir(v, yer) || Ekonomi.DalSv(v, yer, dal) >= Ekonomi.DalMax) continue;
+                            var c = Ekonomi.DalMaliyet(v, yer, dal); if (c > v.para) continue;
+                            var kk = v.iskeleler[yer]; double once = Ekonomi.GelirSn(v);
+                            if (dal == 0) kk.ray++; else if (dal == 1) kk.palamar++; else kk.dogrudan++;
+                            double sonra = Ekonomi.GelirSn(v);
+                            if (dal == 0) kk.ray--; else if (dal == 1) kk.palamar--; else kk.dogrudan--;
+                            if ((sonra - once) / c > eO) { eO = (sonra - once) / c; eY = yer; eD = dal; }
+                        }
+                    if (eY >= 0 && sim.DalYukselt(eY, eD)) { dalSay++; continue; }
                 }
                 if (en == null || !sim.Yukselt(en.Value)) break;
                 meta.Say(Sayac.Yukseltme, 1);
@@ -89,6 +106,7 @@ for (int gun = 0; gun < gunSayi; gun++)
     Console.WriteLine($"gün {gun + 1,2}: xp {MetaServisi.Xp(v)} şehir {v.meta.sehir + 1} Sv {meta.Seviye,2}  birimler R{v.rihtim}×{v.iskele} V{v.vinc} S{v.saha} T{v.tasima}  gelir {Ekonomi.Sayi(Ekonomi.GelirSn(v))}/sn  💎{v.meta.elmas:0} ★{v.meta.yildiz}/{v.meta.yildizToplam} kaptan {v.meta.kaptanlar.Count}  sezon {mon.SezonSeviye}/30  ağaç {string.Join(",", v.meta.agac)}");
 }
 Console.WriteLine(); foreach (var s in olaylar) Console.WriteLine(s);
+Console.WriteLine($"\niskele dalı yükseltme: {dalSay}");
 Console.WriteLine($"\naktif oyun: {aktifSn / 3600:0.0} sa, VIP {meta.Deger(Sayac.Vip)}, soğutmalı {meta.Deger(Sayac.Sogutmali)}, konteyner {Ekonomi.Sayi(meta.Deger(Sayac.Konteyner))}");
 
 static void Geri(LimanVerisi v, Birim b) { switch (b) { case Birim.Rihtim: v.rihtim--; break; case Birim.Vinc: v.vinc--; break; case Birim.Saha: v.saha--; break; default: v.tasima--; break; } }

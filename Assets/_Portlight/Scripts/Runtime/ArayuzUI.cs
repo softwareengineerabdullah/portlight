@@ -93,7 +93,7 @@ namespace Portlight
             toast = Metin(kok, "Toast", "", 46, Komur, TextAnchor.MiddleCenter, new Vector2(0, -420), new Vector2(1000, 80), true, false, false, true);
             // yeni iskele düğmesi (yatırımcı şeridinin karşısında, sağda)
             iskeleBtn = Kutu(kok, "Iskele", new Vector2(1, 1), new Vector2(1, 1), new Vector2(-520, -444), new Vector2(-36, -370), Komur);
-            iskeleBtn.gameObject.AddComponent<Button>().onClick.AddListener(() => Oyun.IskeleKur());
+            iskeleBtn.gameObject.AddComponent<Button>().onClick.AddListener(() => { if (Oyun.Veri.insaatYer >= 0) IskeleKartAc(Oyun.Veri.insaatYer); else Oyun.IskeleKur(); });
             iskeleYazi = Metin(iskeleBtn, "Y", "", 30, Color.white, TextAnchor.MiddleCenter, Vector2.zero, Vector2.zero, true, false, true);
             // aktif olay durumu (süreli etkiler)
             durumKutu = Kutu(kok, "Durum", new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-300, -530), new Vector2(300, -462), Komur);
@@ -127,16 +127,16 @@ namespace Portlight
                 bool d = k.b == dar; k.rozet.SetActive(d); k.cerceve.enabled = d;
                 k.arka.transform.localScale = Vector3.Lerp(k.arka.transform.localScale, Vector3.one, Time.deltaTime * 10);
             }
-            bool isk = v.ftue >= 5 && Ekonomi.IskeleVar(v) && Oyun.Olay.Teklif == OlayYoneticisi.Tur.Yok;
+            bool isk = v.ftue >= 5 && (Ekonomi.IskeleVar(v) || v.insaatYer >= 0) && Oyun.Olay.Teklif == OlayYoneticisi.Tur.Yok;
             if (iskeleBtn.gameObject.activeSelf != isk) iskeleBtn.gameObject.SetActive(isk);
             if (isk)
             {
-                int n = Ekonomi.Iskele(v) + 1; bool acik = Ekonomi.IskeleAcik(v); double ic = Ekonomi.IskeleMaliyet(v); bool yeter = acik && v.para >= ic;
-                iskeleYazi.text = acik ? Dil.T("iskele.kur", n, Ekonomi.MaxIskele(v), Ekonomi.Sayi(ic)) : Dil.T("iskele.kilit", n, Ekonomi.IskeleGerekenSv(v));
+                int n = Ekonomi.Iskele(v) + 1; bool acik = Ekonomi.IskeleAcik(v); double ic = Ekonomi.IskeleMaliyet(v); bool yeter = acik && v.para >= ic || v.insaatYer >= 0;
+                iskeleYazi.text = v.insaatYer >= 0 ? Dil.T("isk.pill", v.insaatYer + 1, Sure(v.insaatKalan)) : acik ? Dil.T("iskele.kur", n, Ekonomi.MaxIskele(v), Ekonomi.Sayi(ic)) : Dil.T("iskele.kilit", n, Ekonomi.IskeleGerekenSv(v));
                 iskeleBtn.GetComponent<Image>().color = yeter ? Komur : Pasif;
                 iskeleBtn.localScale = yeter ? Vector3.one * (1 + Mathf.Sin(Time.time * 4) * 0.02f) : Vector3.one;
             }
-            OlayGuncelle(); KaldirGuncelle(); RehberGuncelle(); EtiketGuncelle(); MetaGuncelle();
+            IskeleGuncelle(); OlayGuncelle(); KaldirGuncelle(); RehberGuncelle(); EtiketGuncelle(); MetaGuncelle();
             if (toastT > 0)
             {
                 toastT -= Time.deltaTime; float a = Mathf.Clamp01(toastT); var c2 = toast.color; c2.a = a; toast.color = c2;
